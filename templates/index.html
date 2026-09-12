@@ -1,0 +1,46 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="UTF-8"><meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Bedah Kuliner Nusantara</title>
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Playfair+Display:wght@600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+</head>
+<body>
+<nav class="nav"><div class="brand"><span class="brand-mark">BK</span><span>Bedah <b>Kuliner</b> Nusantara</span></div>
+<div class="nav-links"><a href="#explore">Explore</a><a href="#about">Tentang</a><button class="export" onclick="exportData()">Export JSON</button><label class="import">Import JSON<input id="importFile" type="file" accept=".json" hidden></label></div>
+<button class="menu" onclick="document.querySelector('.nav-links').classList.toggle('open')">☰</button></nav>
+
+<header class="hero">
+<div class="hero-copy"><p class="eyebrow">RASA • CERITA • WARISAN</p><h1>Bedah<br><em>Kuliner</em> Nusantara</h1><p class="hero-desc">Mengenal Indonesia lewat hidangan khasnya. Temukan rasa, bahan, asal daerah, dan cerita budaya di balik setiap sajian.</p>
+<a class="cta" href="#explore">Explore Nusantara <span>↓</span></a></div>
+<div class="hero-art"><div class="hero-ring"></div><div class="hero-food"><img src="{{ foods[0].image }}" alt="{{ foods[0].name }}" width="1600" height="1067" fetchpriority="high"></div><div class="stamp">INDONESIA<br><small>RASA YANG BERCERITA</small></div></div>
+</header>
+
+<section id="explore" class="explore"><div class="section-head"><div><p class="eyebrow">JELAJAHI</p><h2>Rasa dari berbagai <span>penjuru.</span></h2></div><p class="muted">Setiap daerah punya cara sendiri untuk bercerita melalui makanan.</p></div>
+<div class="toolbar"><div class="search"><span>⌕</span><input id="search" placeholder="Cari makanan..."></div><select id="region"><option value="">Semua daerah</option></select><select id="category"><option value="">Semua kategori</option></select><button id="reset">Reset</button></div>
+<div id="foodGrid" class="grid"></div><div id="empty" class="empty" hidden>Belum ada makanan yang cocok dengan pencarianmu.</div></section>
+
+<section id="about" class="about"><div><p class="eyebrow">TENTANG WEBSITE</p><h2>Indonesia punya<br><em>ribuan cerita</em> di meja makan.</h2></div><p>Bedah Kuliner Nusantara dibuat sebagai ruang sederhana untuk mengenal kekayaan kuliner Indonesia. Data disimpan secara lokal dalam JSON sehingga mudah dipelajari, diedit, diekspor, dan diimpor kembali tanpa database cloud.</p></section>
+<footer><span>© 2026 Bedah Kuliner Nusantara</span><span>Dibuat dengan rasa untuk Nusantara.</span></footer>
+
+<div id="modal" class="modal" onclick="if(event.target===this)closeModal()"><div class="modal-card"><button class="close" onclick="closeModal()">×</button><div id="modalContent"></div></div></div>
+<script>
+const foods={{ foods|tojson }};
+const grid=document.getElementById('foodGrid'), search=document.getElementById('search'), region=document.getElementById('region'), category=document.getElementById('category');
+const unique=a=>[...new Set(a)];
+unique(foods.map(x=>x.region)).sort().forEach(x=>region.innerHTML+=`<option>${x}</option>`);
+unique(foods.map(x=>x.category)).sort().forEach(x=>category.innerHTML+=`<option>${x}</option>`);
+function render(){
+ const q=search.value.toLowerCase(), r=region.value,c=category.value;
+ const list=foods.filter(x=>(x.name.toLowerCase().includes(q)||x.region.toLowerCase().includes(q))&&(!r||x.region===r)&&(!c||x.category===c));
+ grid.innerHTML=list.map(x=>`<article class="card" onclick="openModal(${x.id})"><div class="card-img"><img src="${x.image}" alt="${x.name}" loading="lazy" decoding="async"><span>${x.category}</span></div><div class="card-body"><p>${x.region}</p><h3>${x.name}</h3><div class="taste">${x.taste}</div></div></article>`).join('');
+ document.getElementById('empty').hidden=list.length>0;
+}
+function openModal(id){const x=foods.find(f=>f.id===id);document.getElementById('modalContent').innerHTML=`<div class="detail-img"><img src="${x.image}" alt="${x.name}" decoding="async"></div><p class="eyebrow">${x.region} · ${x.category}</p><h2>${x.name}</h2><p class="detail-desc">${x.description}</p><div class="detail-grid"><div><h4>BAHAN UTAMA</h4><ul>${x.ingredients.map(i=>`<li>${i}</li>`).join('')}</ul></div><div><h4>TASTE PROFILE</h4><p>${x.taste}</p><h4>CULTURAL STORY</h4><p>${x.story}</p></div></div>`;document.getElementById('modal').classList.add('show');document.body.style.overflow='hidden'}
+function closeModal(){document.getElementById('modal').classList.remove('show');document.body.style.overflow=''}
+function exportData(){location.href='/api/export'}
+document.getElementById('importFile').addEventListener('change',async e=>{if(!e.target.files[0])return;const fd=new FormData();fd.append('file',e.target.files[0]);const res=await fetch('/api/import',{method:'POST',body:fd});const j=await res.json();alert(j.message);if(j.success)location.reload()});
+[search,region,category].forEach(x=>x.addEventListener('input',render));document.getElementById('reset').onclick=()=>{search.value='';region.value='';category.value='';render()};render();
+</script></body></html>
