@@ -1,10 +1,62 @@
+from urllib.parse import parse_qs, urlencode, urlparse
 from data import UI
-from helpers import LANGS, tr
+from helpers import esc, norm_lang, tr
 
 
-class Navbar:
-    def render(self, lang, path):
-        switch = "".join(f'<a class="{"on" if c == lang else ""}" href="{path}?lang={c}">{c.upper()}</a>' for c in LANGS)
-        return (f'<nav><a class="brand" href="/?lang={lang}">Rasa Nusantara</a>'
-                f'<a class="link" href="/?lang={lang}">{tr(lang, UI["home"])}</a>'
-                f'<a class="link" href="/?lang={lang}#menu">{tr(lang, UI["menu"])}</a><div class="lang">{switch}</div></nav>')
+def _url_with_lang(current_path: str, target_lang: str) -> str:
+    parsed = urlparse(current_path or "/")
+    params = {k: v[-1] for k, v in parse_qs(parsed.query).items() if v}
+    params["lang"] = norm_lang(target_lang)
+    query = urlencode(params)
+    return f"{parsed.path or '/'}?{query}"
+
+
+def render_navbar(
+    lang: str,
+    current_path: str = "/",
+    active_page: str = "home",
+    search_query: str = "",
+    show_search: bool = False,
+) -> str:
+    code = norm_lang(lang)
+    home_lbl = esc(tr(code, UI["home"]))
+    menu_lbl = esc(tr(code, UI["menu"]))
+    tm_lbl = "Taste Matcher"
+    tips_lbl = "Tips" if code == "en" else "Tips"
+
+    id_href = esc(_url_with_lang(current_path, "id"))
+    en_href = esc(_url_with_lang(current_path, "en"))
+
+    def cls(name: str) -> str:
+        return ' class="active"' if active_page == name else ""
+
+    search_box = ""
+    if show_search:
+        ph = esc(tr(code, UI["ph"]))
+        search_box = (
+            f'<form class="nav-search" method="get" action="/menu">'
+            f'<input type="hidden" name="lang" value="{code}">'
+            f'<input type="text" name="q" value="{esc(search_query)}" placeholder="{ph}">'
+            f"</form>"
+        )
+
+    return f"""
+    <header class="navbar">
+      <div class="container nav-inner">
+        <div style="display:flex;align-items:center;gap:18px;flex-wrap:wrap;">
+          <a class="brand" href="/?lang={code}"><span class="brand-dot">RN</span> Rasa Nusantara</a>
+          <nav class="nav-links" aria-label="Primary Navigation">
+            <a href="/?lang={code}"{cls("home")}>{home_lbl}</a>
+            <a href="/menu?lang={code}"{cls("menu")}>{menu_lbl}</a>
+            <a href="/taste-matcher?lang={code}"{cls("taste")}>{tm_lbl}</a>
+            <a href="/tips?lang={code}"{cls("tips")}>{tips_lbl}</a>
+          </nav>
+        </div>
+        {search_box}
+        <div class="lang-switch" role="group" aria-label="Language Switcher">
+          <a href="{id_href}" class="{"active" if code == "id" else ""}">ID</a>
+          <a href="{en_href}" class="{"active" if code == "en" else ""}">EN</a>
+        </div>
+      </div>
+    </header>
+    """
