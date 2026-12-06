@@ -1,139 +1,330 @@
-"""Rasa Nusantara - FR1 sampai FR5.
-
-Jalankan: python main.py, lalu buka http://localhost:8000
-Untuk chatbot (FR5): set GROQ_API_KEY sebelum menjalankan.
-"""
-import gzip
 import json
 import mimetypes
 import os
-from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, urlparse
 
-from chat_assistant import ChatAssistant
-from data import DISHES
-from dish_catalog import DishCatalog
-from dish_detail import DishDetail
-from helpers import LANGS, STATIC, find_image
-from hero_section import HeroSection
-from taste_matcher import TasteMatcher
-from website_layout import WebsiteLayout
+from data import DISHES, UI
+from db import load_dishes_from_db
+from dish_detail import DishDetail, dish_image_src
+from helpers import (
+    ask_groq_assistant,
+    compute_taste_matches,
+    enrich_glossary,
+    esc,
+    norm_lang,
+    spice_meter_label,
+    tr,
+)
+from navbar import render_navbar
+from website_layout import render_layout
 
-HOST = "localhost"
-PORT = 8000
-MAX_REQUEST_BODY_BYTES = 10_000
-DISH_PATH_PREFIX = "/dish/"
-STATIC_PATH_PREFIX = "/static/"
-STATIC_CACHE_CONTROL = "public, max-age=3600"
-MIN_GZIP_BYTES = 1024
-COMPRESSIBLE_TYPES = ("text/", "application/json")
+BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 
 
-class Main(BaseHTTPRequestHandler):
-    chat_assistant = ChatAssistant()
-    layout = WebsiteLayout(chat_assistant)
-    hero = HeroSection()
-    catalog = DishCatalog()
-    detail = DishDetail(catalog)
-    matcher = TasteMatcher()
+def _resolve_static_image(slug: str) -> str:
+    for ext in ("jpg", "jpeg", "png", "webp"):
+        rel = os.path.join("static", "images", f"{slug}.{ext}")
+        if os.path.exists(os.path.join(BASE_DIR, rel)):
+            return f"/static/images/{slug}.{ext}"
+    return ""
 
-    def send_body(self, status, content, content_type, cache_control=None):
-        data = content if isinstance(content, bytes) else content.encode("utf-8")
-        should_compress = (
-            len(data) >= MIN_GZIP_BYTES
-            and content_type.startswith(COMPRESSIBLE_TYPES)
-            and "gzip" in self.headers.get("Accept-Encoding", "")
+
+def _resolve_hero_image(dishes: list[dict], lang: str) -> str:
+    hero_custom = _resolve_static_image("hero-nusantara")
+    if hero_custom:
+        return hero_custom
+    if dishes:
+        return dish_image_src(dishes[0], lang)
+    return ""
+
+
+def get_dishes(include_optional: bool = True) -> list[dict]:
+    items = []
+    try:
+        items = load_dishes_from_db(include_optional=include_optional)
+    except Exception:
+        items = []
+
+    if not items:
+        for idx, d in enumerate(DISHES):
+            item = dict(d)
+            item.setdefault("optional", idx >= 6)
+            item.setdefault("popular", idx < 4)
+            item.setdefault("flavor_profile", d.get("flavor") or ("Gurih rempah", "Savory spiced"))
+            item.setdefault("flavor_pairing", d.get("pair") or ("Nasi hangat", "Steamed rice"))
+            item.setdefault("spice_level", d.get("spice") or ("Sedang", "Medium"))
+            item.setdefault("ingredients", (d.get("ingr") or ([], []))[0])
+            item.setdefault("scores", {"spicy": 2, "sweet": 1, "savory": 4, "rich": 3, "fresh": 2})
+            item.setdefault("dietary_tags", [])
+            if not include_optional and item.get("optional"):
+                continue
+            items.append(item)
+
+    for d in items:
+        if not d.get("image"):
+            d["image"] = _resolve_static_image(str(d.get("slug") or ""))
+    return items
+
+
+def _build_single_card_html(d: dict, lang: str, extra_class: str = "") -> str:
+    code = norm_lang(lang)
+    detail_lbl = esc(tr(code, UI["detail"]))
+    slug = esc(d.get("slug", ""))
+    name = esc(tr(code, d.get("name")))
+    region = esc(tr(code, d.get("region")))
+    cat = esc(tr(code, d.get("category")))
+    rating = esc(d.get("rating") or "4.8")
+    story = esc(enrich_glossary(tr(code, d.get("story")), code))
+    spicy_val = int(((d.get("scores") or {}).get("spicy")) or 2)
+    spice_badge = esc(spice_meter_label(spicy_val, code))
+    img_url = esc(dish_image_src(d, code))
+    cls_attr = f"dish-card {extra_class}".strip()
+
+    return (
+        f'<article class="{esc(cls_attr)}">'
+        f'<div class="dish-thumb"><img src="{img_url}" alt="{name}" loading="lazy"></div>'
+        f'<div class="dish-body">'
+        f"<div>"
+        f'<div class="loc-line">&#128205; {region}</div>'
+        f"<h3>{name}</h3>"
+        f'<div class="rating-line"><span class="rating-star">&#9733;</span> {rating}</div>'
+        f'<p class="dish-desc">{story}</p>'
+        f'<div class="dish-tags-line">{cat} &bull; {spice_badge}</div>'
+        f"</div>"
+        f'<a class="btn-card" href="/dish/{slug}?lang={code}"><span>{detail_lbl}</span><span>&rarr;</span></a>'
+        f"</div>"
+        f"</article>"
+    )
+
+
+def _render_dish_cards(dishes: list[dict], lang: str, carousel: bool = False) -> str:
+    code = norm_lang(lang)
+    if not dishes:
+        return f"<p>{esc(tr(code, UI['none']))}</p>"
+
+    if carousel:
+        cards = [_build_single_card_html(d, code, extra_class="carousel-card") for d in dishes]
+        return (
+            f'<div class="carousel-wrap">'
+            f'<div class="carousel-track" id="popularTrack">{"".join(cards)}</div>'
+            f"</div>"
+            f"""
+            <script>
+              (function() {{
+                const track = document.getElementById("popularTrack");
+                const prevBtn = document.getElementById("popPrev");
+                const nextBtn = document.getElementById("popNext");
+                if (!track) return;
+                function stepSize() {{
+                  const first = track.querySelector(".carousel-card");
+                  if (!first) return 340;
+                  return first.getBoundingClientRect().width + 20;
+                }}
+                if (prevBtn) {{
+                  prevBtn.addEventListener("click", () => {{
+                    track.scrollBy({{ left: -stepSize(), behavior: "smooth" }});
+                  }});
+                }}
+                if (nextBtn) {{
+                  nextBtn.addEventListener("click", () => {{
+                    track.scrollBy({{ left: stepSize(), behavior: "smooth" }});
+                  }});
+                }}
+              }})();
+            </script>
+            """
         )
-        if should_compress:
-            data = gzip.compress(data)
-        self.send_response(status)
-        self.send_header("Content-Type", content_type)
-        self.send_header("Content-Length", str(len(data)))
-        if should_compress:
-            self.send_header("Content-Encoding", "gzip")
-        if cache_control:
-            self.send_header("Cache-Control", cache_control)
-        self.end_headers()
-        self.wfile.write(data)
 
-    def send_html(self, status, content):
-        self.send_body(status, content, "text/html; charset=utf-8")
+    cards = [_build_single_card_html(d, code) for d in dishes]
+    return f'<div class="grid-3">{"".join(cards)}</div>'
 
-    def send_json(self, status, payload):
-        self.send_body(status, json.dumps(payload), "application/json; charset=utf-8")
 
-    @staticmethod
-    def pick_language(raw_lang):
-        return raw_lang if raw_lang in LANGS else "id"
+def _filter_dishes(dishes: list[dict], lang: str, query: str, category: str, region: str = "") -> list[dict]:
+    code = norm_lang(lang)
+    q = (query or "").strip().lower()
+    cat_filter = (category or "").strip()
+    reg_filter = (region or "").strip().lower()
 
-    def serve_static(self, request_path):
-        # basename mencegah akses file di luar folder static.
-        file_path = os.path.join(STATIC, os.path.basename(request_path))
-        if not os.path.isfile(file_path):
-            return self.send_html(HTTPStatus.NOT_FOUND, "Not found")
-        with open(file_path, "rb") as image_file:
-            content_type = mimetypes.guess_type(file_path)[0] or "application/octet-stream"
-            self.send_body(HTTPStatus.OK, image_file.read(), content_type, STATIC_CACHE_CONTROL)
+    filtered = []
+    for d in dishes:
+        cat_id, cat_en = "", ""
+        c_val = d.get("category")
+        if isinstance(c_val, (tuple, list)) and len(c_val) >= 2:
+            cat_id, cat_en = str(c_val[0]), str(c_val[1])
+        else:
+            cat_id = cat_en = str(tr(code, c_val))
 
-    def do_GET(self):
-        url = urlparse(self.path)
-        query = parse_qs(url.query)
-        lang = self.pick_language(query.get("lang", ["id"])[0])
+        if cat_filter and cat_filter.lower() not in ("all", "semua"):
+            if cat_filter.lower() not in (cat_id.lower(), cat_en.lower()):
+                continue
 
-        if url.path == "/":
-            search_text = query.get("q", [""])[0].strip()
-            region = query.get("region", [""])[0].strip()
-            category = query.get("category", [""])[0].strip()
-            body = (self.hero.render(lang, search_text, region, category)
-                    + self.catalog.render(lang, search_text, region, category))
-            return self.send_html(HTTPStatus.OK, self.layout.render(lang, body, url.path))
-        if url.path == "/taste-matcher":
-            return self.send_html(HTTPStatus.OK, self.layout.render(lang, self.matcher.render(lang, query), url.path))
-        if url.path.startswith(DISH_PATH_PREFIX):
-            slug = url.path[len(DISH_PATH_PREFIX):]
-            dish = next((item for item in DISHES if item["slug"] == slug), None)
-            if dish:
-                return self.send_html(HTTPStatus.OK, self.layout.render(lang, self.detail.render(lang, dish), url.path))
-        if url.path.startswith(STATIC_PATH_PREFIX):
-            return self.serve_static(url.path[len(STATIC_PATH_PREFIX):])
-        self.send_html(HTTPStatus.NOT_FOUND, "Not found")
+        reg_id = str(tr("id", d.get("region"))).lower()
+        reg_en = str(tr("en", d.get("region"))).lower()
+        if reg_filter and reg_filter not in reg_id and reg_filter not in reg_en:
+            continue
 
-    def do_POST(self):
-        if urlparse(self.path).path != "/api/chat":
-            return self.send_json(HTTPStatus.NOT_FOUND, {"error": "Not found"})
-        length = int(self.headers.get("Content-Length") or 0)
-        if not 0 < length <= MAX_REQUEST_BODY_BYTES:
-            return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid request size"})
+        if q:
+            haystack = " ".join(
+                [
+                    str(tr("id", d.get("name"))),
+                    str(tr("en", d.get("name"))),
+                    reg_id,
+                    reg_en,
+                    str(tr("id", d.get("story"))),
+                    str(tr("en", d.get("story"))),
+                    str(tr("id", d.get("flavor_profile"))),
+                    str(tr("en", d.get("flavor_profile"))),
+                    " ".join(str(x) for x in (d.get("ingredients") or [])),
+                    cat_id,
+                    cat_en,
+                ]
+            ).lower()
+            if q not in haystack:
+                continue
+
+        filtered.append(d)
+    return filtered
+
+
+def _render_home(lang: str, query: str, category: str, region: str, full_path: str) -> str:
+    code = norm_lang(lang)
+    dishes = get_dishes(include_optional=True)
+    matched = _filter_dishes(dishes, code, query, category, region)
+
+    hero_img = esc(_resolve_hero_image(dishes, code))
+
+    cats = tr(code, UI["cats"])
+    cat_chips = []
+    for c_item in cats:
+        c_str = str(c_item)
+        is_all = c_str.lower() in ("all", "semua")
+        href_cat = "" if is_all else c_str
+        is_active = (not category and is_all) or (category.lower() == c_str.lower())
+        active_cls = "chip active" if is_active else "chip"
+        q_part = f"&q={esc(query)}" if query else ""
+        cat_param = f"&cat={esc(href_cat)}" if href_cat else ""
+        cat_chips.append(f'<a class="{active_cls}" href="/?lang={code}{cat_param}{q_part}">{esc(c_str)}</a>')
+
+    regions = [
+        ("Jawa Timur", "East Java", ("Soto Lamongan & Bakso Malang", "Lamongan Soto & Malang Bakso")),
+        ("Jawa Tengah", "Central Java", ("Bakso Wonogiri", "Wonogiri Meatballs")),
+        ("Nusantara", "Indonesia", ("Nasi Goreng, Mie Ayam & Sate", "Fried Rice, Noodles & Satay")),
+    ]
+    reg_cards = []
+    for r_id, r_en, sub_pair in regions:
+        r_label = r_id if code == "id" else r_en
+        reg_cards.append(
+            f'<a class="region-card" href="/?lang={code}&reg={esc(r_id)}">'
+            f'<div class="region-pin">&#128205;</div>'
+            f"<strong>{esc(r_label)}</strong>"
+            f"<span>{esc(tr(code, sub_pair))}</span>"
+            f"</a>"
+        )
+
+    sec_title = esc(tr(code, UI["pop"]) if not query and not category and not region else UI["menu"])
+    use_carousel = not query and not category and not region and len(matched) > 3
+
+    pop_header_html = (
+        f'<div class="section-head-row">'
+        f'<h2 class="serif-heading" style="margin:0;">{sec_title}</h2>'
+        + (
+            '<div class="carousel-nav">'
+            '<button type="button" class="carousel-btn" id="popPrev" aria-label="Previous dishes">&larr;</button>'
+            '<button type="button" class="carousel-btn" id="popNext" aria-label="Next dishes">&rarr;</button>'
+            "</div>"
+            if use_carousel
+            else ""
+        )
+        + "</div>"
+    )
+
+    body = f"""
+    <section class="container">
+      <div class="hero-split">
+        <div>
+          <h1>{esc(tr(code, UI["title"]))}</h1>
+          <p>{esc(tr(code, UI["sub"]))}</p>
+          <form class="search-pill" method="get" action="/">
+            <input type="hidden" name="lang" value="{code}">
+            <input type="text" name="q" value="{esc(query)}" placeholder="{esc(tr(code, UI["ph"]))}">
+            <button type="submit" class="btn-sage">{esc(tr(code, UI["btn"]))}</button>
+          </form>
+        </div>
+        <div class="hero-img-box">
+          <img src="{hero_img}" alt="Rasa Nusantara">
+        </div>
+      </div>
+    </section>
+
+    <section class="sage-band">
+      <div class="container">
+        <h2>{esc(tr(code, UI["reg"]))}</h2>
+        <div class="region-grid">
+          {"".join(reg_cards)}
+        </div>
+      </div>
+    </section>
+
+    <section class="container" style="padding-bottom:42px;">
+      <h2 class="serif-heading">{esc(tr(code, UI["cat"]))}</h2>
+      <div class="filter-row" role="navigation" aria-label="Category Filter">
+        {"".join(cat_chips)}
+      </div>
+      {pop_header_html}
+      {_render_dish_cards(matched, code, carousel=use_carousel)}
+    </section>
+    """
+    return render_layout(code, "Rasa Nusantara", render_navbar(code, full_path, "home", query, False), body)
+
+
+def _render_menu_page(lang: str, query: str, category: str, full_path: str) -> str:
+    code = norm_lang(lang)
+    dishes = get_dishes(include_optional=True)
+    matched = _filter_dishes(dishes, code, query, category)
+    heading = "Hidangan Favorit Anda" if code == "id" else "Your Favorite Dishes"
+
+    body = f"""
+    <section class="container" style="padding:28px 20px 48px;">
+      <h1 class="serif-heading" style="color:#FFFFFF;font-size:1.75rem;margin-top:0;">{esc(heading)}</h1>
+      {_render_dish_cards(matched, code, carousel=False)}
+    </section>
+    """
+    return render_layout(
+        code,
+        f"{heading} - Rasa Nusantara",
+        render_navbar(code, full_path, "menu", query, True),
+        body,
+        body_class="theme-sage",
+    )
+
+
+def _render_taste_matcher(lang: str, params: dict, full_path: str) -> str:
+    code = norm_lang(lang)
+    dishes = get_dishes(include_optional=True)
+
+    def get_int(name: str, default: int) -> int:
+        raw = params.get(name, [str(default)])[0]
         try:
-            payload = json.loads(self.rfile.read(length))
-        except ValueError:
-            return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid JSON"})
-        if not isinstance(payload, dict):
-            return self.send_json(HTTPStatus.BAD_REQUEST, {"error": "Invalid JSON"})
-        status, response = self.chat_assistant.ask(
-            payload.get("message"), self.pick_language(payload.get("lang")), payload.get("history"))
-        self.send_json(status, response)
+            return max(0, min(5, int(raw)))
+        except (ValueError, TypeError):
+            return default
 
-    def log_message(self, format, *args):
-        pass
+    prefs = {
+        "spicy": get_int("spicy", 2),
+        "sweet": get_int("sweet", 2),
+        "savory": get_int("savory", 4),
+        "rich": get_int("rich", 3),
+        "fresh": get_int("fresh", 2),
+        "exclude_tags": params.get("exclude", []),
+    }
 
-    @staticmethod
-    def run(host=HOST, port=PORT):
-        os.makedirs(STATIC, exist_ok=True)
-        missing_photos = [slug for slug in ["hero", *(dish["slug"] for dish in DISHES)] if not find_image(slug)]
-        if missing_photos:
-            print("Foto belum ada di static/:", ", ".join(missing_photos))
-        if not os.environ.get("GROQ_API_KEY"):
-            print("GROQ_API_KEY belum diatur: chatbot (FR5) belum aktif.")
-        # Threading: chat ke Groq bisa lama dan tidak boleh memblokir halaman lain.
-        server = ThreadingHTTPServer((host, port), Main)
-        print(f"Rasa Nusantara berjalan di http://{host}:{port} (Ctrl+C untuk berhenti)")
-        try:
-            server.serve_forever()
-        except KeyboardInterrupt:
-            server.server_close()
+    submitted = "submitted" in params
+    matches = compute_taste_matches(dishes, prefs, lang=code, top_n=3) if submitted else []
 
-
-if __name__ == "__main__":
-    Main.run()
+    sub_txt = (
+        "Answer 6 quick questions on flavor preferences and dietary restrictions to get your Top 3 matches."
+        if code == "en"
+        else "Jawab 6 pertanyaan singkat preferensi rasa dan pantangan untuk mendapatkan Top 3 rekomendasi."
+    )
+    submit_lbl = "Find My Matches" if code == "en" else "Cari Rekomendasi"
