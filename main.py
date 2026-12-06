@@ -328,3 +328,254 @@ def _render_taste_matcher(lang: str, params: dict, full_path: str) -> str:
         else "Jawab 6 pertanyaan singkat preferensi rasa dan pantangan untuk mendapatkan Top 3 rekomendasi."
     )
     submit_lbl = "Find My Matches" if code == "en" else "Cari Rekomendasi"
+
+    sliders = [
+        ("spicy", ("Q1. Tingkat Pedas (0-5)", "Q1. Spice Level (0-5)")),
+        ("sweet", ("Q2. Tingkat Manis (0-5)", "Q2. Sweetness Level (0-5)")),
+        ("rich", ("Q3. Kekentalan / Richness (0-5)", "Q3. Richness Level (0-5)")),
+        ("fresh", ("Q4. Kesegaran / Jeruk (0-5)", "Q4. Freshness / Citrus Level (0-5)")),
+        ("savory", ("Q5. Kekuatan Gurih / Umami (0-5)", "Q5. Savory / Umami Level (0-5)")),
+    ]
+
+    slider_html = []
+    for key, pair_lbl in sliders:
+        lbl = esc(tr(code, pair_lbl))
+        val = prefs[key]
+        slider_html.append(
+            f'<div class="score-item">'
+            f'<label for="tm_{key}"><strong>{lbl}</strong>: <span id="val_{key}">{val}</span>/5</label>'
+            f'<input id="tm_{key}" name="{key}" type="range" min="0" max="5" value="{val}" '
+            f'oninput="document.getElementById(\'val_{key}\').textContent=this.value" style="width:100%;margin-top:6px;">'
+            f"</div>"
+        )
+
+    q6_title = "Q6. Dietary Restrictions / Exclusions" if code == "en" else "Q6. Pantangan / Alergi"
+    ex_set = set(prefs["exclude_tags"])
+    diet_options = [
+        ("contains_peanut", ("Hindari kacang", "No peanuts")),
+        ("contains_coconut_milk", ("Hindari santan", "No coconut milk")),
+        ("contains_beef", ("Hindari daging sapi", "No beef")),
+    ]
+    diet_html = []
+    for tag_val, pair_lbl in diet_options:
+        chk = " checked" if tag_val in ex_set else ""
+        diet_html.append(
+            f'<label style="margin-right:14px;display:inline-flex;align-items:center;gap:6px;">'
+            f'<input type="checkbox" name="exclude" value="{esc(tag_val)}"{chk}> {esc(tr(code, pair_lbl))}'
+            f"</label>"
+        )
+
+    results_html = ""
+    if submitted:
+        if not matches:
+            none_m = (
+                "No dishes match all selected exclusions. Try unchecking a restriction."
+                if code == "en"
+                else "Tidak ada hidangan yang cocok dengan seluruh pantangan. Coba kurangi centang pantangan."
+            )
+            results_html = f'<div class="detail-info-card" style="margin-top:18px;"><p>{esc(none_m)}</p></div>'
+        else:
+            r_cards = []
+            for m in matches:
+                d_obj = m["dish"]
+                slug = esc(m["slug"])
+                img_url = esc(dish_image_src(d_obj, code))
+                r_cards.append(
+                    f'<article class="dish-card">'
+                    f'<div class="dish-thumb"><img src="{img_url}" alt="{esc(m["name"])}" loading="lazy"></div>'
+                    f'<div class="dish-body">'
+                    f"<div>"
+                    f'<div class="loc-line">Match Score: <strong>{esc(m["match_pct"])}%</strong></div>'
+                    f'<h3>{esc(m["name"])}</h3>'
+                    f'<p class="dish-desc">{esc(m["reason"])}</p>'
+                    f"</div>"
+                    f'<a class="btn-card" href="/dish/{slug}?lang={code}"><span>{esc(tr(code, UI["detail"]))}</span><span>&rarr;</span></a>'
+                    f"</div>"
+                    f"</article>"
+                )
+            res_head = "Top 3 Recommendations" if code == "en" else "Top 3 Rekomendasi"
+            results_html = f'<h2 class="serif-heading">{esc(res_head)}</h2><div class="grid-3">{"".join(r_cards)}</div>'
+
+    body = f"""
+    <section class="container" style="padding:26px 20px 44px;">
+      <div class="detail-info-card" style="box-shadow:var(--shadow);">
+        <h1 class="serif-heading" style="margin-top:0;">Taste Matcher</h1>
+        <p>{esc(sub_txt)}</p>
+        <form method="get" action="/taste-matcher">
+          <input type="hidden" name="lang" value="{code}">
+          <input type="hidden" name="submitted" value="1">
+          <div class="score-grid">{"".join(slider_html)}</div>
+          <div style="margin:14px 0;">
+            <strong>{esc(q6_title)}:</strong><br>
+            <div style="margin-top:6px;">{"".join(diet_html)}</div>
+          </div>
+          <button type="submit" class="btn-sage">{esc(submit_lbl)}</button>
+        </form>
+      </div>
+      {results_html}
+    </section>
+    """
+    return render_layout(code, "Taste Matcher - Rasa Nusantara", render_navbar(code, full_path, "taste"), body)
+
+
+def _render_tips(lang: str, full_path: str) -> str:
+    code = norm_lang(lang)
+    title_txt = "Tips for First-Timers" if code == "en" else "Tips untuk Pemula"
+    if code == "en":
+        items = [
+            ("Spice & Sambal", "Indonesian chili paste (sambal) is often served separately or can be requested mild. Start small and build up."),
+            ("Broths & Noodles", "For soto or bakso, lime juice, sweet soy sauce (kecap manis), and chili are usually on the table so you can adjust seasoning to taste."),
+            ("Allergens & Dietary Notes", "Peanuts, coconut milk (santan), and beef ingredients vary by dish and stall. Always ask the vendor directly if you have allergies."),
+        ]
+    else:
+        items = [
+            ("Tingkat Pedas & Sambal", "Sambal sering disajikan terpisah atau bisa diminta tidak terlalu pedas. Coba sedikit dulu sebelum menambah."),
+            ("Kuah & Pelengkap", "Pada soto atau bakso, jeruk nipis, kecap manis, dan sambal biasanya tersedia di meja untuk disesuaikan dengan selera."),
+            ("Alergen & Pantangan", "Kacang, santan, serta bahan daging bervariasi antar menu dan penjual. Selalu tanyakan langsung ke penjual jika punya alergi."),
+        ]
+
+    cards = "".join(
+        f'<article class="dish-card"><div class="dish-body"><div><h3>{esc(h)}</h3><p style="color:var(--muted);font-size:0.9rem;">{esc(p)}</p></div></div></article>'
+        for h, p in items
+    )
+    body = f'<section class="container" style="padding:26px 20px 44px;"><h1 class="serif-heading" style="margin-top:0;">{esc(title_txt)}</h1><div class="grid-3">{cards}</div></section>'
+    return render_layout(code, f"{title_txt} - Rasa Nusantara", render_navbar(code, full_path, "tips"), body)
+
+
+class KulinerHandler(BaseHTTPRequestHandler):
+    detail_view = DishDetail()
+
+    def _set_common_headers(self, status_code: int, content_type: str = "text/html; charset=utf-8", cache_max_age: int = 300):
+        self.send_response(status_code)
+        self.send_header("Content-Type", content_type)
+        self.send_header("X-Content-Type-Options", "nosniff")
+        if cache_max_age > 0:
+            self.send_header("Cache-Control", f"public, max-age={cache_max_age}")
+        else:
+            self.send_header("Cache-Control", "no-store")
+        self.end_headers()
+
+    def do_GET(self):
+        parsed = urlparse(self.path)
+        path = parsed.path or "/"
+        params = parse_qs(parsed.query)
+        lang = norm_lang(params.get("lang", ["en"])[0])
+        q = params.get("q", [""])[0]
+        cat = params.get("cat", [""])[0]
+        reg = params.get("reg", [""])[0]
+
+        if path.startswith("/static/"):
+            rel_path = os.path.normpath(path.lstrip("/"))
+            full_file = os.path.join(BASE_DIR, rel_path)
+            static_root = os.path.join(BASE_DIR, "static")
+            if full_file.startswith(static_root) and os.path.isfile(full_file):
+                mime, _ = mimetypes.guess_type(full_file)
+                self._set_common_headers(200, mime or "application/octet-stream", cache_max_age=3600)
+                with open(full_file, "rb") as f:
+                    self.wfile.write(f.read())
+                return
+            self._set_common_headers(404, cache_max_age=0)
+            self.wfile.write(b"Not Found")
+            return
+
+        if path == "/":
+            html_out = _render_home(lang, q, cat, reg, self.path)
+            self._set_common_headers(200)
+            self.wfile.write(html_out.encode("utf-8"))
+            return
+
+        if path == "/menu":
+            html_out = _render_menu_page(lang, q, cat, self.path)
+            self._set_common_headers(200)
+            self.wfile.write(html_out.encode("utf-8"))
+            return
+
+        if path == "/taste-matcher":
+            html_out = _render_taste_matcher(lang, params, self.path)
+            self._set_common_headers(200, cache_max_age=0)
+            self.wfile.write(html_out.encode("utf-8"))
+            return
+
+        if path == "/tips":
+            html_out = _render_tips(lang, self.path)
+            self._set_common_headers(200)
+            self.wfile.write(html_out.encode("utf-8"))
+            return
+
+        if path.startswith("/dish/"):
+            slug = path.split("/dish/", 1)[1].strip("/")
+            dishes = get_dishes(include_optional=True)
+            selected = next((d for d in dishes if d.get("slug") == slug), None)
+            if not selected:
+                self._set_common_headers(404, cache_max_age=0)
+                body = render_layout(
+                    lang,
+                    "Not Found - Rasa Nusantara",
+                    render_navbar(lang, self.path, "menu"),
+                    f'<div class="container" style="padding:32px 20px;"><h1>404</h1><p>{esc(tr(lang, UI["none"]))}</p></div>',
+                )
+                self.wfile.write(body.encode("utf-8"))
+                return
+
+            detail_body = self.detail_view.render(lang, selected, home_href=f"/?lang={lang}")
+            title_str = f"{tr(lang, selected.get('name'))} - Rasa Nusantara"
+            html_out = render_layout(lang, title_str, render_navbar(lang, self.path, "menu"), detail_body)
+            self._set_common_headers(200)
+            self.wfile.write(html_out.encode("utf-8"))
+            return
+
+        self._set_common_headers(404, cache_max_age=0)
+        self.wfile.write(b"Not Found")
+
+    def do_POST(self):
+        parsed = urlparse(self.path)
+        if parsed.path != "/api/chat":
+            self._set_common_headers(404, cache_max_age=0)
+            self.wfile.write(b'{"ok":false,"reply":"Not Found"}')
+            return
+
+        try:
+            length = int(self.headers.get("Content-Length", "0"))
+        except ValueError:
+            length = 0
+
+        if length <= 0 or length > 8192:
+            self._set_common_headers(400, "application/json; charset=utf-8", cache_max_age=0)
+            self.wfile.write(b'{"ok":false,"reply":"Invalid request body."}')
+            return
+
+        raw = self.rfile.read(length)
+        try:
+            payload = json.loads(raw.decode("utf-8"))
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            self._set_common_headers(400, "application/json; charset=utf-8", cache_max_age=0)
+            self.wfile.write(b'{"ok":false,"reply":"Invalid JSON."}')
+            return
+
+        message = str(payload.get("message") or "")
+        lang = norm_lang(payload.get("lang"))
+        dishes = get_dishes(include_optional=True)
+        result = ask_groq_assistant(message, dishes, lang=lang)
+
+        status_code = 200 if result.get("ok") else 400
+        self._set_common_headers(status_code, "application/json; charset=utf-8", cache_max_age=0)
+        self.wfile.write(json.dumps(result).encode("utf-8"))
+
+    def log_message(self, format, *args):
+        return
+
+
+def run_server(port: int = 8000):
+    server = ThreadingHTTPServer(("0.0.0.0", port), KulinerHandler)
+    print(f"Rasa Nusantara server running at http://localhost:{port}")
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nServer stopped.")
+    finally:
+        server.server_close()
+
+
+if __name__ == "__main__":
+    port_env = int(os.getenv("PORT", "8000"))
+    run_server(port_env)
