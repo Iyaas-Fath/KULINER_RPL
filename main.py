@@ -2,7 +2,7 @@ import json
 import mimetypes
 import os
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
-from urllib.parse import parse_qs, urlparse
+from urllib.parse import parse_qs, quote, urlparse
 
 from data import DISHES, UI
 from db import load_dishes_from_db
@@ -49,7 +49,7 @@ def get_dishes(include_optional: bool = True) -> list[dict]:
     if not items:
         for idx, d in enumerate(DISHES):
             item = dict(d)
-            item.setdefault("optional", idx >= 6)
+            item.setdefault("optional", False)
             item.setdefault("popular", idx < 4)
             item.setdefault("flavor_profile", d.get("flavor") or ("Gurih rempah", "Savory spiced"))
             item.setdefault("flavor_pairing", d.get("pair") or ("Nasi hangat", "Steamed rice"))
@@ -202,14 +202,15 @@ def _render_home(lang: str, query: str, category: str, region: str, full_path: s
         href_cat = "" if is_all else c_str
         is_active = (not category and is_all) or (category.lower() == c_str.lower())
         active_cls = "chip active" if is_active else "chip"
-        q_part = f"&q={esc(query)}" if query else ""
-        cat_param = f"&cat={esc(href_cat)}" if href_cat else ""
+        # quote() supaya karakter "&" pada "Nasi & Mie" tidak memotong parameter URL
+        q_part = "&q=" + quote(query) if query else ""
+        cat_param = "&cat=" + quote(href_cat) if href_cat else ""
         cat_chips.append(f'<a class="{active_cls}" href="/?lang={code}{cat_param}{q_part}">{esc(c_str)}</a>')
 
     regions = [
-        ("Jawa Timur", "East Java", ("Soto Lamongan & Bakso Malang", "Lamongan Soto & Malang Bakso")),
-        ("Jawa Tengah", "Central Java", ("Bakso Wonogiri", "Wonogiri Meatballs")),
-        ("Nusantara", "Indonesia", ("Nasi Goreng, Mie Ayam & Sate", "Fried Rice, Noodles & Satay")),
+        ("Jawa Timur", "East Java", ("Bakso Malang, Sate Madura & Pecel Lele", "Malang Meatballs, Madura Satay & Fried Catfish")),
+        ("Jawa Tengah", "Central Java", ("Mie Ayam Wonogiri", "Wonogiri Chicken Noodles")),
+        ("Nusantara", "Indonesia", ("Ayam Geprek, Sate Taichan & Nasi Goreng Maut", "Smashed Chicken, Taichan Satay & Spicy Fried Rice")),
     ]
     reg_cards = []
     for r_id, r_en, sub_pair in regions:
@@ -445,7 +446,9 @@ def _render_tips(lang: str, full_path: str) -> str:
 class KulinerHandler(BaseHTTPRequestHandler):
     detail_view = DishDetail()
 
-    def _set_common_headers(self, status_code: int, content_type: str = "text/html; charset=utf-8", cache_max_age: int = 300):
+    # Selama masih tahap pengembangan, cache dimatikan (0 = no-store) supaya perubahan
+    # menu dan gambar langsung tampil di semua halaman. Setelah rilis, isi dengan detik, misalnya 300.
+    def _set_common_headers(self, status_code: int, content_type: str = "text/html; charset=utf-8", cache_max_age: int = 0):
         self.send_response(status_code)
         self.send_header("Content-Type", content_type)
         self.send_header("X-Content-Type-Options", "nosniff")
@@ -470,7 +473,7 @@ class KulinerHandler(BaseHTTPRequestHandler):
             static_root = os.path.join(BASE_DIR, "static")
             if full_file.startswith(static_root) and os.path.isfile(full_file):
                 mime, _ = mimetypes.guess_type(full_file)
-                self._set_common_headers(200, mime or "application/octet-stream", cache_max_age=3600)
+                self._set_common_headers(200, mime or "application/octet-stream", cache_max_age=0)
                 with open(full_file, "rb") as f:
                     self.wfile.write(f.read())
                 return

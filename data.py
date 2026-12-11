@@ -13,9 +13,10 @@ UI = {
     ),
     "reg": ("Pilihan Berdasarkan Daerah", "Regional Picks"),
     "cat": ("Kategori Kuliner", "Culinary Categories"),
+    # Kategori hanya yang masih punya menu (Soto, Jajanan, dan Katalog Opsional sudah dihapus).
     "cats": (
-        ["Semua", "Nasi & Mie", "Soto", "Sup & Kuah", "Sate", "Jajanan & Camilan", "Katalog Opsional"],
-        ["All", "Rice & Noodles", "Soto", "Soups & Broths", "Satay", "Snacks & Street Food", "Optional Dish"],
+        ["Semua", "Nasi & Mie", "Sup & Kuah", "Sate"],
+        ["All", "Rice & Noodles", "Soups & Broths", "Satay"],
     ),
     "pop": ("Hidangan Terpopuler", "Most Popular Dishes"),
     "detail": ("Lihat detail", "View details"),
@@ -38,299 +39,306 @@ UI = {
     ),
 }
 
+# Daftar menu dibuat SAMA dengan gambar di folder static/images/.
+# Nilai "slug" harus persis sama dengan nama file gambar (tanpa ekstensi), contoh:
+#   slug "ayam-geprek"  ->  static/images/ayam-geprek.jpeg
+# Kalau menu baru ditambahkan, taruh gambarnya dengan nama slug yang sama.
+#
+# "scores" (0-5) dipakai untuk label tingkat pedas dan Taste Matcher:
+#   spicy = pedas, sweet = manis, savory = gurih, rich = kental, fresh = segar
+# "dietary_tags" dipakai untuk info alergen dan filter pantangan:
+#   contains_peanut, contains_coconut_milk, contains_beef
 DISHES = [
     {
-        "slug": "nasgor",
-        "name": ("Nasi Goreng Kampung", "Kampung Fried Rice"),
+        "slug": "ayam-geprek",
+        "name": ("Ayam Geprek", "Smashed Crispy Chicken"),
         "rating": "4.8",
-        "region": ("Nusantara", "Indonesia"),
+        "region": ("Yogyakarta", "Yogyakarta"),
         "category": ("Nasi & Mie", "Rice & Noodles"),
         "story": (
-            "Hidangan klasik rumahan dan kaki lima yang memanfaatkan nasi pera dengan bumbu bawang, cabai, kecap, dan aroma wajan panas.",
-            "A classic home and street-food staple turning day-old rice into a fragrant dish with shallots, chili, sweet soy sauce, and wok smoke.",
+            "Ayam goreng tepung renyah yang diulek (digeprek) bersama sambal bawang mentah pedas di atas cobek, lahir dari kreativitas kuliner mahasiswa di Yogyakarta dan kini digemari di seluruh Indonesia.",
+            "Crispy battered fried chicken smashed (geprek) together with fiery raw garlic chili sambal on a stone mortar, born from student culinary creativity in Yogyakarta and now loved across Indonesia.",
         ),
         "ingr": (
-            ["Nasi putih pera", "Bawang merah & putih", "Cabai", "Kecap manis", "Telur"],
-            ["Day-old rice", "Shallots & garlic", "Chili", "Sweet soy sauce", "Egg"],
+            ["Daging ayam", "Tepung bumbu", "Cabai rawit", "Bawang putih", "Minyak panas"],
+            ["Chicken", "Seasoned batter flour", "Bird's-eye chili", "Garlic", "Hot oil"],
         ),
         "flavor": (
-            "Gurih, smoky, sedikit pedas terasi dan bawang",
-            "Savory, smoky, mildly spicy with shrimp paste and shallots",
+            "Gurih renyah, pedas menyengat, aroma bawang putih kuat",
+            "Crispy and savory, intensely spicy, with a strong garlic aroma",
         ),
-        "spice": ("Sedang", "Medium"),
-        "pair": ("Acar timun, kerupuk, telur ceplok", "Cucumber pickles, crackers, fried egg"),
+        "spice": ("Tinggi (bisa disesuaikan jumlah cabai)", "High (adjustable by chili amount)"),
+        "pair": (
+            "Nasi putih hangat, lalapan timun-kol, tempe/tahu goreng, es teh manis",
+            "Warm steamed rice, fresh cucumber and cabbage, fried tempeh or tofu, sweet iced tea",
+        ),
+        "scores": {"spicy": 5, "sweet": 0, "savory": 4, "rich": 3, "fresh": 1},
+        "dietary_tags": [],
         "parts": [
             (
-                ("Nasi Pera & Bumbu Tumis", "Day-Old Rice & Stir-Fry Paste"),
+                ("Ayam Goreng Tepung Renyah", "Crispy Battered Chicken"),
                 (
-                    "Menyerap bumbu bawang, terasi, dan kecap tanpa menggumpal saat dimasak api besar.",
-                    "Absorbs shallots, shrimp paste, and sweet soy sauce without clumping over high heat.",
+                    "Memberi tekstur garing di luar dan juicy di dalam sebagai sumber protein utama.",
+                    "Provides a crunchy coating and juicy meat as the main protein.",
                 ),
             ),
             (
-                ("Telur Ceplok & Acar Timun", "Fried Egg & Cucumber Pickles"),
+                ("Sambal Bawang Geprek", "Smashed Garlic Sambal"),
                 (
-                    "Menambah tekstur lembut dan rasa asam segar penyeimbang aroma smoky.",
-                    "Adds richness and crisp acidity to balance the smoky wok flavor.",
+                    "Cabai rawit dan bawang putih mentah yang diulek dengan siraman minyak panas memberi rasa pedas menyengat dan aroma bawang putih yang kuat.",
+                    "Raw bird's-eye chili and garlic crushed with a splash of hot oil deliver sharp heat and bold garlic aroma.",
                 ),
             ),
         ],
     },
     {
-        "slug": "mieayam",
-        "name": ("Mie Ayam Bakso", "Chicken Noodle with Meatballs"),
+        "slug": "nasi-goreng-maut",
+        "name": ("Nasgor Mawut", "Mawut Fried Rice & Noodles"),
         "rating": "4.8",
-        "region": ("Jawa", "Java"),
+        "region": ("Jawa Tengah / Jawa Timur (Warung Burjo / Street Food)", "Central Java / East Java (Warung Burjo / Street Food)"),
         "category": ("Nasi & Mie", "Rice & Noodles"),
         "story": (
-            "Populer di berbagai kota di Indonesia dengan topping ayam cincang berbumbu kecap-rempah serta kuah kaldu terpisah.",
-            "Popular across Indonesian cities, featuring savory-sweet spiced minced chicken served with greens and warm broth.",
+            "Perpaduan nasi goreng dan mi goreng yang dimasak bersamaan (mawut berarti campur/acak) dengan cita rasa gurih-manis dan aroma wajan yang kuat.",
+            "A combination of fried rice and fried noodles stir-fried together (mawut means mixed or jumbled) featuring a savory-sweet flavor and strong wok aroma.",
         ),
         "ingr": (
-            ["Mie telur", "Ayam cincang", "Kecap manis", "Sawi hijau", "Bakso"],
-            ["Egg noodles", "Minced chicken", "Sweet soy sauce", "Mustard greens", "Meatballs"],
+            ["Nasi putih", "Mi telur", "Telur", "Sawi/kol", "Kecap manis", "Bawang putih"],
+            ["Steamed white rice", "Egg noodles", "Egg", "Mustard greens/cabbage", "Sweet soy sauce", "Garlic"],
         ),
         "flavor": (
-            "Gurih manis rempah ayam, kuah kaldu hangat",
-            "Savory-sweet spiced chicken with warm broth",
+            "Gurih-manis, smoky wajan, tekstur campuran nasi dan mi",
+            "Savory-sweet, smoky wok char, with a mixed texture of rice and noodles",
         ),
-        "spice": ("Ringan", "Mild"),
-        "pair": ("Pangsit goreng, sawi hijau, sambal rawit", "Fried wonton, mustard greens, chili sauce"),
+        "spice": ("Sedang–Tinggi", "Medium–High"),
+        "pair": (
+            "Acar timun-wortel, kerupuk, bawang goreng, telur ceplok/dadar",
+            "Cucumber-carrot pickles, crispy crackers, fried shallots, sunny-side up or omelette egg",
+        ),
+        "scores": {"spicy": 4, "sweet": 3, "savory": 5, "rich": 3, "fresh": 1},
+        "dietary_tags": [],
         "parts": [
             (
-                ("Mie Telur Kenyal & Minyak Ayam", "Chewy Egg Noodles & Chicken Oil"),
+                ("Campuran Nasi & Mi Telur", "Mixed Rice & Egg Noodles"),
                 (
-                    "Dasar karbohidrat kenyal yang dilapisi minyak bawang gurih agar tidak lengket.",
-                    "Springy noodle base coated in aromatic garlic-chicken oil for richness.",
+                    "Perpaduan nasi dan mi yang dimasak bersama menyerap kecap manis dan bumbu bawang dengan aroma wajan yang kuat.",
+                    "Rice and egg noodles stir-fried together absorb sweet soy sauce and garlic seasoning with rich wok aroma.",
                 ),
             ),
             (
-                ("Ayam Cincang Kecap & Sawi", "Soy-Braised Minced Chicken & Greens"),
+                ("Telur, Sayuran & Pelengkap", "Egg, Vegetables & Toppings"),
                 (
-                    "Memberi rasa manis-gurih rempah dan kesegaran sayuran hijau.",
-                    "Delivers sweet-savory spiced protein alongside crisp leafy greens.",
+                    "Sawi, kol, dan telur menambah tekstur serta keseimbangan rasa bersama acar dan kerupuk.",
+                    "Mustard greens, cabbage, and egg add texture and balance alongside pickles and crackers.",
                 ),
             ),
         ],
     },
     {
-        "slug": "martabak",
-        "name": ("Martabak Manis & Telur", "Sweet & Savory Stuffed Martabak"),
+        "slug": "sate-taichan",
+        "name": ("Sate Taichan dan Lontong", "Taichan Satay with Rice Cake"),
         "rating": "4.7",
-        "region": ("Bangka / Nusantara", "Bangka / Indonesia"),
-        "category": ("Jajanan & Camilan", "Snacks & Street Food"),
+        "region": ("Jakarta (Kurban / Modern Street Food)", "Jakarta (Senayan / Modern Street Food)"),
+        "category": ("Sate", "Satay"),
         "story": (
-            "Jajanan malam legendaris yang hadir dalam dua karakter kontras: adonan tebal bersarang yang manis dan kulit tipis berisi telur serta daging.",
-            "A legendary evening street snack with two distinct styles: thick airy sweet pancakes and crispy savory egg-filled pockets.",
+            "Varian sate modern dengan daging ayam yang dibakar tanpa bumbu kacang maupun kecap manis, ditonjolkan oleh rasa asin gurih, perasan jeruk nipis, dan sambal pedas.",
+            "A modern satay variation featuring grilled chicken skewers cooked without peanut sauce or sweet soy sauce, highlighted by savory saltiness, fresh lime juice, and fiery chili sambal.",
         ),
         "ingr": (
-            ["Tepung terigu", "Telur", "Cokelat & keju", "Daun bawang", "Bumbu kari"],
-            ["Wheat flour", "Egg", "Chocolate & cheese", "Scallions", "Curry spice"],
+            ["Daging ayam", "Bawang putih", "Garam", "Kaldu bubuk", "Cabai rawit", "Jeruk nipis"],
+            ["Chicken meat", "Garlic", "Salt", "Bouillon powder", "Bird's-eye chili", "Key lime"],
         ),
         "flavor": (
-            "Manis legit cokelat-keju dan gurih telur berbumbu",
-            "Rich sweet chocolate-cheese and savory spiced egg",
+            "Gurih asin, segar asam jeruk, pedas menyengat",
+            "Savory and salty, zesty citrus tang, intensely spicy",
         ),
-        "spice": ("Ringan", "Mild"),
-        "pair": ("Teh hangat, acar bawang (untuk martabak telur)", "Warm tea, pickled shallots (for savory martabak)"),
+        "spice": ("Tinggi", "High"),
+        "pair": (
+            "Lontong, sambal taichan, jeruk nipis",
+            "Compressed rice cake (lontong), taichan chili sambal, fresh lime",
+        ),
+        "scores": {"spicy": 5, "sweet": 0, "savory": 4, "rich": 1, "fresh": 4},
+        "dietary_tags": [],
         "parts": [
             (
-                ("Adonan Bersarang / Kulit Renyah", "Honeycomb Batter / Crispy Wrapper"),
+                ("Ayam Bakar Bumbu Bawang & Garam", "Garlic & Salt Grilled Chicken"),
                 (
-                    "Menentukan karakter tekstur lembut tebal pada martabak manis atau garing pada martabak telur.",
-                    "Defines the fluffy honeycomb crumb in sweet martabak or crisp shell in savory martabak.",
+                    "Daging ayam dimarinasi bawang putih, garam, dan kaldu bubuk tanpa kecap sehingga gurih asinnya menonjol.",
+                    "Chicken marinated with garlic, salt, and bouillon without sweet soy sauce so its clean savory flavor stands out.",
                 ),
             ),
             (
-                ("Isian Cokelat-Keju / Telur Rempah", "Sweet Topping / Spiced Egg Filling"),
+                ("Sambal Taichan & Jeruk Nipis", "Taichan Sambal & Lime"),
                 (
-                    "Memberikan kekayaan rasa manis gurih atau gurih berempah yang mengenyangkan.",
-                    "Delivers rich sweet-savory or spiced savory satisfaction.",
+                    "Sambal cabai rawit pedas menyengat berpadu perasan jeruk nipis segar dan potongan lontong.",
+                    "Fiery bird's-eye chili sambal pairs with fresh lime juice and sliced compressed rice cake.",
                 ),
             ),
         ],
     },
     {
-        "slug": "soto-ayam-lamongan",
-        "name": ("Soto Ayam Lamongan", "Lamongan Chicken Soto"),
+        "slug": "sate-madura-nasi",
+        "name": ("Sate Madura dan Nasi", "Madura Satay with Rice"),
         "rating": "4.8",
-        "region": ("Jawa Timur", "East Java"),
-        "category": ("Soto", "Soto"),
+        "region": ("Madura (Jawa Timur)", "Madura (East Java)"),
+        "category": ("Sate", "Satay"),
         "story": (
-            "Varian soto berkuah kuning segar yang identik dengan taburan bubuk koya gurih dari campuran kerupuk udang dan bawang putih goreng.",
-            "A fresh turmeric-scented soto variety known for savory koya powder made from fried shrimp crackers and garlic.",
+            "Tusukan daging panggang yang disiram bumbu kacang kental beraroma bawang dan kecap manis, khas tradisi kuliner Pulau Madura.",
+            "Grilled meat skewers generously coated in rich peanut sauce fragrant with garlic and sweet soy sauce, rooted in the culinary tradition of Madura Island.",
         ),
         "ingr": (
-            ["Ayam suwir", "Kuah kuning kunyit", "Bubuk koya", "Soun", "Jeruk nipis"],
-            ["Shredded chicken", "Turmeric broth", "Koya powder", "Glass noodles", "Lime"],
+            ["Daging ayam/kambing", "Kacang tanah", "Kecap manis", "Bawang putih", "Kemiri"],
+            ["Chicken or lamb meat", "Peanuts", "Sweet soy sauce", "Garlic", "Candlenut"],
         ),
         "flavor": (
-            "Gurih kuning kunyit, segar jeruk nipis, kaya koya",
-            "Savory turmeric-yellow broth, fresh lime, nutty koya",
+            "Gurih kacang, manis legit, smoky hasil bakaran",
+            "Savory peanut richness, deep caramel sweetness, smoky charcoal-grilled notes",
         ),
-        "spice": ("Sedang", "Medium"),
-        "pair": ("Lontong, perkedel, sambal, jeruk nipis", "Compressed rice cake, potato fritter, chili paste, lime"),
+        "spice": ("Menyesuaikan sambal/cabai (Rendah–Sedang)", "Adjustable with chili sambal (Low–Medium)"),
+        "pair": (
+            "Nasi putih atau lontong, irisan bawang merah, jeruk limau",
+            "Steamed white rice or compressed rice cake, sliced shallots, kaffir lime",
+        ),
+        "scores": {"spicy": 2, "sweet": 4, "savory": 4, "rich": 4, "fresh": 1},
+        "dietary_tags": ["contains_peanut"],
         "parts": [
             (
-                ("Kuah Kuning & Bubuk Koya", "Turmeric Broth & Koya Powder"),
+                ("Tusukan Daging Panggang & Bumbu Kacang", "Grilled Skewers & Peanut Sauce"),
                 (
-                    "Kuah rempah segar yang dikentalkan taburan koya gurih dari kerupuk udang dan bawang putih.",
-                    "Fragrant turmeric broth enriched with savory prawn-cracker and garlic koya powder.",
+                    "Daging panggang beraroma smoky disiram bumbu kacang halus dengan kemiri, bawang putih, dan kecap manis.",
+                    "Smoky grilled meat coated in smooth peanut sauce blended with candlenut, garlic, and sweet soy sauce.",
                 ),
             ),
             (
-                ("Suwiran Ayam & Jeruk Nipis", "Shredded Chicken & Lime"),
+                ("Nasi Putih, Bawang Merah & Jeruk Limau", "Steamed Rice, Shallots & Lime"),
                 (
-                    "Menjadi sumber protein utama sekaligus penyeimbang rasa lewat perasan jeruk nipis.",
-                    "Acts as the main protein source while balancing richness with fresh lime.",
+                    "Nasi putih, irisan bawang merah segar, dan perasan jeruk limau menyeimbangkan rasa manis-gurih bumbu kacang.",
+                    "Steamed rice, fresh sliced shallots, and squeezed lime balance the rich sweet-savory peanut sauce.",
+                ),
+            ),
+        ],
+    },
+    {
+        "slug": "pecel-lele-sambal-hijau",
+        "name": ("Pecel Lele dan Nasi", "Fried Catfish with Rice & Sambal"),
+        "rating": "4.7",
+        "region": ("Lamongan / Jawa Timur", "Lamongan / East Java"),
+        "category": ("Nasi & Mie", "Rice & Noodles"),
+        "story": (
+            "Ikan lele goreng renyah yang disajikan bersama sambal terasi segar dan lalapan, menjadi salah satu ikon kuliner malam paling populer di Indonesia.",
+            "Crispy fried catfish served with fresh shrimp-paste sambal and raw vegetables, standing as one of Indonesia's most iconic late-night street foods.",
+        ),
+        "ingr": (
+            ["Ikan lele", "Cabai", "Tomat", "Terasi", "Timun", "Kemangi"],
+            ["Catfish", "Chili", "Tomato", "Shrimp paste (terasi)", "Cucumber", "Lemon basil"],
+        ),
+        "flavor": (
+            "Gurih renyah, pedas segar, aromatik daun kemangi",
+            "Crispy and savory, fresh spicy heat, aromatic lemon basil notes",
+        ),
+        "spice": ("Sedang–Tinggi", "Medium–High"),
+        "pair": (
+            "Nasi putih hangat, kol goreng, tempe/tahu goreng",
+            "Warm steamed white rice, fried cabbage, fried tempeh or tofu",
+        ),
+        "scores": {"spicy": 4, "sweet": 1, "savory": 4, "rich": 2, "fresh": 3},
+        "dietary_tags": [],
+        "parts": [
+            (
+                ("Ikan Lele Goreng Renyah", "Crispy Fried Catfish"),
+                (
+                    "Ikan lele berbumbu digoreng kering hingga kulitnya renyah dan daging bagian dalamnya tetap lembut.",
+                    "Seasoned catfish deep-fried until the skin is crisp while the inside stays tender.",
+                ),
+            ),
+            (
+                ("Sambal Terasi & Lalapan Kemangi", "Shrimp-Paste Sambal & Fresh Herbs"),
+                (
+                    "Perpaduan cabai, tomat, dan terasi menghadirkan pedas segar yang dilengkapi timun serta daun kemangi aromatik.",
+                    "A blend of chili, tomato, and shrimp paste brings bright heat paired with crisp cucumber and fragrant lemon basil.",
                 ),
             ),
         ],
     },
     {
         "slug": "bakso-malang",
-        "name": ("Bakso Malang", "Malang Meatball Soup"),
+        "name": ("Baso Malang", "Malang Meatball Soup"),
         "rating": "4.8",
-        "region": ("Jawa Timur", "East Java"),
+        "region": ("Malang (Jawa Timur)", "Malang (East Java)"),
         "category": ("Sup & Kuah", "Soups & Broths"),
         "story": (
-            "Sajian kuah kaldu hangat dari Malang yang memadukan bakso daging dengan aneka isian seperti tahu, siomay, dan pangsit goreng.",
-            "A warm broth dish from Malang combining beef meatballs with savory sides like stuffed tofu, dumplings, and crispy wontons.",
+            "Sajian bakso berkuah kaldu bening dengan isian beragam yang mencerminkan kekayaan street food khas Malang.",
+            "A clear beef broth meatball soup packed with varied savory fillings that reflects the rich street-food culture of Malang.",
         ),
         "ingr": (
-            ["Bakso daging sapi", "Kuah kaldu sapi", "Tahu isi", "Pangsit goreng", "Siomay"],
-            ["Beef meatballs", "Beef broth", "Stuffed tofu", "Fried wonton", "Steamed dumplings"],
+            ["Daging sapi", "Tepung tapioka", "Tahu isi", "Pangsit", "Kaldu sapi"],
+            ["Beef", "Tapioca flour", "Stuffed tofu", "Wontons", "Beef broth"],
         ),
         "flavor": (
-            "Gurih kaldu sapi, tekstur kenyal & renyah pangsit",
-            "Savory beef broth with chewy meatballs and crispy wontons",
+            "Gurih kaldu, daging kenyal, hangat",
+            "Savory clear broth, bouncy beef meatballs, comforting warmth",
         ),
-        "spice": ("Sedang", "Medium"),
-        "pair": ("Tahu isi, pangsit goreng, siomay, lontong", "Stuffed tofu, fried wonton, steamed dumplings, rice cake"),
+        "spice": ("Menyesuaikan sambal (Rendah–Tinggi)", "Adjustable with chili sambal (Low–High)"),
+        "pair": (
+            "Lontong atau mi kuning, bawang goreng, seledri, jeruk limau",
+            "Compressed rice cake or yellow noodles, fried shallots, celery, kaffir lime",
+        ),
+        "scores": {"spicy": 3, "sweet": 1, "savory": 5, "rich": 3, "fresh": 2},
+        "dietary_tags": ["contains_beef"],
         "parts": [
             (
-                ("Kuah Kaldu Sapi", "Beef Broth"),
+                ("Kuah Kaldu Sapi Bening", "Clear Beef Broth"),
                 (
-                    "Menyatukan rasa bakso, mie/bihun, serta isian pendamping dalam satu mangkuk.",
-                    "Unifies the meatballs, noodles, and side fillings in a single bowl.",
+                    "Kaldu sapi hangat yang gurih menyatukan bakso dan seluruh isian dalam satu mangkuk.",
+                    "Warm, savory clear beef broth brings together the meatballs and assorted fillings in one bowl.",
                 ),
             ),
             (
-                ("Bakso, Tahu & Pangsit", "Meatballs, Tofu & Wonton"),
+                ("Bakso Sapi, Tahu Isi & Pangsit", "Beef Meatballs, Stuffed Tofu & Wontons"),
                 (
-                    "Memberikan variasi tekstur kenyal, lembut, dan renyah saat disantap.",
-                    "Adds contrast with chewy, soft, and crispy textures.",
+                    "Kombinasi daging sapi kenyal, tahu isi lembut, dan pangsit memberikan kontras tekstur di setiap suapan.",
+                    "A mix of bouncy beef meatballs, soft stuffed tofu, and wontons adds textural contrast to every bite.",
                 ),
             ),
         ],
     },
     {
-        "slug": "bakso-wonogiri",
-        "name": ("Bakso Wonogiri", "Wonogiri Meatball Soup"),
-        "rating": "4.7",
-        "region": ("Jawa Tengah", "Central Java"),
-        "category": ("Sup & Kuah", "Soups & Broths"),
+        "slug": "mie-ayam-wonogiri",
+        "name": ("Mie Ayam Wonogiri", "Wonogiri Chicken Noodles"),
+        "rating": "4.8",
+        "region": ("Wonogiri (Jawa Tengah)", "Wonogiri (Central Java)"),
+        "category": ("Nasi & Mie", "Rice & Noodles"),
         "story": (
-            "Ciri khas bakso asal Wonogiri terletak pada kuah kaldu sapi yang bening namun gurih pekat dengan aroma bawang putih yang kuat.",
-            "Wonogiri-style bakso is recognized by its clear yet rich beef broth infused with aromatic garlic.",
+            "Hidangan mi gandum kenyal dengan topping ayam suwir berbumbu gurih-manis khas tradisi kuliner Wonogiri yang akrab di berbagai daerah.",
+            "Springy wheat noodles topped with savory-sweet seasoned shredded chicken rooted in Wonogiri's culinary tradition and beloved across many regions.",
         ),
         "ingr": (
-            ["Bakso sapi", "Kuah bening bawang putih", "Mie kuning", "Bihun", "Tetelan"],
-            ["Beef meatballs", "Clear garlic broth", "Yellow noodles", "Rice vermicelli", "Beef trimmings"],
+            ["Mi kuning/gandum", "Daging ayam", "Sawi hijau", "Daun bawang", "Bawang goreng"],
+            ["Yellow wheat noodles", "Chicken meat", "Mustard greens", "Scallions", "Fried shallots"],
         ),
         "flavor": (
-            "Gurih kaldu bening daging sapi dan bawang putih",
-            "Clean savory beef and roasted garlic broth",
+            "Gurih, sedikit manis, aroma rempah ringan",
+            "Savory, mildly sweet, with a gentle aromatic spice note",
         ),
-        "spice": ("Ringan", "Mild"),
-        "pair": ("Mie kuning, bihun, tetelan, sambal pedas", "Yellow noodles, rice vermicelli, beef trimmings, chili"),
+        "spice": ("Menyesuaikan sambal (Rendah–Sedang)", "Adjustable with chili sambal (Low–Medium)"),
+        "pair": (
+            "Kuah kaldu terpisah, pangsit goreng, kerupuk, acar",
+            "Separate clear broth, crispy fried wontons, crackers, pickled vegetables",
+        ),
+        "scores": {"spicy": 2, "sweet": 3, "savory": 4, "rich": 3, "fresh": 2},
+        "dietary_tags": [],
         "parts": [
             (
-                ("Kuah Bening Bawang Putih", "Clear Garlic Beef Broth"),
+                ("Mi Gandum Kenyal & Ayam Suwir Gurih-Manis", "Springy Wheat Noodles & Savory-Sweet Chicken"),
                 (
-                    "Kaldu sapi bening beraroma bawang putih goreng khas Wonogiri yang ringan namun gurih.",
-                    "Signature Wonogiri clear beef broth infused with aromatic fried garlic.",
+                    "Mi kuning kenyal berpadu topping ayam suwir berbumbu rempah gurih-manis khas Wonogiri.",
+                    "Springy yellow wheat noodles paired with Wonogiri-style savory-sweet spiced shredded chicken.",
                 ),
             ),
             (
-                ("Bakso & Isian Mie/Bihun", "Meatballs & Noodle Base"),
+                ("Sawi Hijau, Daun Bawang & Kuah Terpisah", "Mustard Greens, Scallions & Separate Broth"),
                 (
-                    "Memberikan tekstur kenyal daging sapi yang berpadu dengan mie dan bihun.",
-                    "Provides meaty chew paired with noodles and vermicelli.",
-                ),
-            ),
-        ],
-    },
-    {
-        "slug": "sate-asin",
-        "name": ("Sate Asin", "Salted Savory Satay"),
-        "rating": "4.7",
-        "region": ("Nusantara", "Indonesia"),
-        "category": ("Sate", "Satay"),
-        "story": (
-            "Varian sate yang menonjolkan cita rasa asin gurih bumbu marinasi dan aroma bakaran arang tanpa dominasi saus kacang manis.",
-            "A satay variation highlighting savory-salted spice marinades and charcoal aroma without heavy sweet peanut sauce.",
-        ),
-        "ingr": (
-            ["Tusukan daging marinasi", "Bawang merah", "Cabai", "Jeruk limau", "Bumbu asin gurih"],
-            ["Marinated skewers", "Shallots", "Chili", "Kaffir lime", "Savory-salted seasoning"],
-        ),
-        "flavor": (
-            "Asin gurih rempah bakar, smoky arang",
-            "Savory-salted spiced grill with charcoal smoke",
-        ),
-        "spice": ("Sedang", "Medium"),
-        "pair": ("Lontong, irisan bawang merah-cabai, jeruk limau", "Rice cake, sliced shallots-chili, kaffir lime"),
-        "parts": [
-            (
-                ("Daging Marinasi & Bakaran Arang", "Marinated Skewers & Charcoal Grill"),
-                (
-                    "Menonjolkan rasa asin-gurih bumbu tanpa saus kacang pekat, berpadu aroma arang.",
-                    "Highlights savory-salted spice marinade and charcoal aroma without heavy peanut sauce.",
-                ),
-            ),
-            (
-                ("Bawang, Cabai & Jeruk Limau", "Shallots, Chili & Kaffir Lime"),
-                (
-                    "Memberi kesegaran dan aksen pedas-asam yang mengangkat rasa gurih sate.",
-                    "Adds freshness and tangy-spicy lift to the savory skewers.",
-                ),
-            ),
-        ],
-    },
-    {
-        "slug": "ketoprak",
-        "name": ("Ketoprak (Opsional)", "Ketoprak (Optional)"),
-        "rating": "4.6",
-        "region": ("DKI Jakarta", "Jakarta"),
-        "category": ("Katalog Opsional", "Optional Dish"),
-        "story": (
-            "Hidangan opsional berbahan tahu, bihun, lontong, dan tauge yang disiram bumbu kacang bawang putih serta kecap manis.",
-            "An optional dish of tofu, rice vermicelli, rice cake, and bean sprouts topped with garlic peanut sauce and sweet soy sauce.",
-        ),
-        "ingr": (
-            ["Tahu goreng", "Bihun", "Lontong & tauge", "Bumbu kacang", "Kecap manis"],
-            ["Fried tofu", "Rice vermicelli", "Rice cake & bean sprouts", "Peanut sauce", "Sweet soy sauce"],
-        ),
-        "flavor": (
-            "Gurih manis kacang, segar tauge & mentimun",
-            "Savory-sweet peanut sauce, crisp bean sprouts & cucumber",
-        ),
-        "spice": ("Sedang", "Medium"),
-        "pair": ("Kerupuk, bawang goreng, kerupuk mi", "Crackers, fried shallots, noodle crackers"),
-        "parts": [
-            (
-                ("Bumbu Kacang Ulek & Tauge", "Freshly Ground Peanut Sauce & Bean Sprouts"),
-                (
-                    "Saus kacang bawang putih kental yang menyatukan tahu goreng, bihun, lontong, dan tauge segar.",
-                    "Thick garlic-peanut sauce binding fried tofu, vermicelli, rice cake, and crisp sprouts.",
-                ),
-            ),
-            (
-                ("Tahu, Bihun & Kerupuk", "Tofu, Vermicelli & Crackers"),
-                (
-                    "Memadukan tekstur lembut, kenyal, dan renyah dalam satu piring.",
-                    "Combines soft, chewy, and crunchy textures in one plate.",
+                    "Sawi hijau, daun bawang, bawang goreng, serta kuah kaldu terpisah melengkapi rasa dan kesegaran hidangan.",
+                    "Mustard greens, scallions, fried shallots, and separate broth round out the flavor and freshness.",
                 ),
             ),
         ],
