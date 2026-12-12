@@ -1,6 +1,7 @@
 import json
 import mimetypes
 import os
+import re
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from urllib.parse import parse_qs, quote, urlparse
 
@@ -16,7 +17,8 @@ from helpers import (
     spice_meter_label,
     tr,
 )
-from navbar import render_navbar
+from navbar import render_food_select as _render_food_select, render_navbar
+from survey import count_votes, vote_label
 from website_layout import render_layout
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -64,6 +66,11 @@ def get_dishes(include_optional: bool = True) -> list[dict]:
     for d in items:
         if not d.get("image"):
             d["image"] = _resolve_static_image(str(d.get("slug") or ""))
+
+    votes, respondents = count_votes(items)
+    for d in items:
+        d["votes"] = votes.get(d.get("slug"), 0)
+        d["respondents"] = respondents
     return items
 
 
@@ -74,7 +81,13 @@ def _build_single_card_html(d: dict, lang: str, extra_class: str = "") -> str:
     name = esc(tr(code, d.get("name")))
     region = esc(tr(code, d.get("region")))
     cat = esc(tr(code, d.get("category")))
-    rating = esc(d.get("rating") or "4.8")
+    respondents = int(d.get("respondents") or 0)
+    rating_html = (
+        f'<div class="rating-line"><span class="rating-star">&#9733;</span> '
+        f'{esc(vote_label(int(d.get("votes") or 0), respondents, code))}</div>'
+        if respondents
+        else ""
+    )
     story = esc(enrich_glossary(tr(code, d.get("story")), code))
     spicy_val = int(((d.get("scores") or {}).get("spicy")) or 2)
     spice_badge = esc(spice_meter_label(spicy_val, code))
@@ -88,7 +101,7 @@ def _build_single_card_html(d: dict, lang: str, extra_class: str = "") -> str:
         f"<div>"
         f'<div class="loc-line">&#128205; {region}</div>'
         f"<h3>{name}</h3>"
-        f'<div class="rating-line"><span class="rating-star">&#9733;</span> {rating}</div>'
+        f"{rating_html}"
         f'<p class="dish-desc">{story}</p>'
         f'<div class="dish-tags-line">{cat} &bull; {spice_badge}</div>'
         f"</div>"
@@ -140,7 +153,60 @@ def _render_dish_cards(dishes: list[dict], lang: str, carousel: bool = False) ->
     return f'<div class="grid-3">{"".join(cards)}</div>'
 
 
-def _filter_dishes(dishes: list[dict], lang: str, query: str, category: str, region: str = "") -> list[dict]:
+def _dish_text(d: dict) -> str:
+    """Gabungan nama, bahan, dan komponen hidangan (ID + EN) untuk pencocokan kata kunci."""
+    parts = [str(tr("id", d.get("name"))), str(tr("en", d.get("name")))]
+    parts += [str(x) for x in (d.get("ingredients") or [])]
+    ingr = d.get("ingr")
+    if ingr:
+        parts += [str(x) for lang_list in ingr for x in lang_list]
+    for comp in d.get("parts") or []:
+        try:
+            parts += [str(comp[0][0]), str(comp[0][1])]
+        except (IndexError, TypeError):
+            pass
+    return " ".join(parts).lower()
+
+
+def _is_kuah(d: dict) -> bool:
+    c_val = d.get("category")
+    cat = " ".join(str(x) for x in c_val).lower() if isinstance(c_val, (tuple, list)) else str(c_val or "").lower()
+    name = (str(tr("id", d.get("name"))) + " " + str(tr("en", d.get("name")))).lower()
+    story = (str(tr("id", d.get("story"))) + " " + str(tr("en", d.get("story")))).lower()
+    # Mie ayam disajikan dengan kuah terpisah, jadi tercatat di "paduan rasa".
+    pairing = (str(tr("id", d.get("flavor_pairing"))) + " " + str(tr("en", d.get("flavor_pairing")))).lower()
+    return (
+        re.search(r"\b(kuah|broth)\b", pairing) is not None
+        or "kuah" in cat
+        or "broth" in cat
+        or re.search(r"\b(soup|sup|bakso|baso)\b", name) is not None
+        or "berkuah" in story
+    )
+
+
+def _matches_food(d: dict, food: str) -> bool:
+    """Cocokkan hidangan dengan pilihan dropdown Kategori makanan."""
+    food = (food or "").strip().lower()
+    if not food:
+        return True
+    text = _dish_text(d)
+    if food == "nasi":
+        return re.search(r"\b(nasi|rice)\b", text) is not None
+    if food == "mie":
+        return re.search(r"\b(mie|mi|noodles?|bihun)\b", text) is not None
+    if food == "kuah":
+        return _is_kuah(d)
+    if food == "tanpa-kuah":
+        return not _is_kuah(d)
+    if food == "ayam":
+        return re.search(r"\b(ayam|chicken)\b", text) is not None
+    if food == "sapi":
+        return re.search(r"\b(sapi|beef)\b", text) is not None
+    return True
+
+
+
+def _filter_dishes(dishes: list[dict], lang: str, query: str, category: str, region: str = "", food: str = "") -> list[dict]:
     code = norm_lang(lang)
     q = (query or "").strip().lower()
     cat_filter = (category or "").strip()
@@ -158,6 +224,9 @@ def _filter_dishes(dishes: list[dict], lang: str, query: str, category: str, reg
         if cat_filter and cat_filter.lower() not in ("all", "semua"):
             if cat_filter.lower() not in (cat_id.lower(), cat_en.lower()):
                 continue
+
+        if not _matches_food(d, food):
+            continue
 
         reg_id = str(tr("id", d.get("region"))).lower()
         reg_en = str(tr("en", d.get("region"))).lower()
@@ -187,44 +256,55 @@ def _filter_dishes(dishes: list[dict], lang: str, query: str, category: str, reg
     return filtered
 
 
-def _render_home(lang: str, query: str, category: str, region: str, full_path: str) -> str:
+def _render_home(lang: str, query: str, category: str, region: str, full_path: str, food: str = "") -> str:
     code = norm_lang(lang)
     dishes = get_dishes(include_optional=True)
-    matched = _filter_dishes(dishes, code, query, category, region)
+    matched = _filter_dishes(dishes, code, query, category, region, food)
 
     hero_img = esc(_resolve_hero_image(dishes, code))
 
-    cats = tr(code, UI["cats"])
+    # Chip kategori memakai opsi yang sama dengan dropdown Kategori makanan.
     cat_chips = []
-    for c_item in cats:
-        c_str = str(c_item)
-        is_all = c_str.lower() in ("all", "semua")
-        href_cat = "" if is_all else c_str
-        is_active = (not category and is_all) or (category.lower() == c_str.lower())
-        active_cls = "chip active" if is_active else "chip"
-        # quote() supaya karakter "&" pada "Nasi & Mie" tidak memotong parameter URL
-        q_part = "&q=" + quote(query) if query else ""
-        cat_param = "&cat=" + quote(href_cat) if href_cat else ""
-        cat_chips.append(f'<a class="{active_cls}" href="/?lang={code}{cat_param}{q_part}">{esc(c_str)}</a>')
+    chip_opts = [("", "Semua" if code == "id" else "All")]
+    chip_opts += [(v, l_id if code == "id" else l_en) for v, l_id, l_en in UI["food_opts"]]
+    cur_food = (food or "").strip().lower()
+    q_part = "&q=" + quote(query) if query else ""
+    reg_part = "&reg=" + quote(region) if region else ""
+    for value, label in chip_opts:
+        active_cls = "chip active" if cur_food == value else "chip"
+        food_param = "&food=" + quote(value) if value else ""
+        cat_chips.append(
+            f'<a class="{active_cls}" href="/?lang={code}{food_param}{q_part}{reg_part}#hasil">{esc(label)}</a>'
+        )
 
+    # Daerah mengikuti asal tiap menu (field "region"); isi kartu dihitung dari data.
+    # (kunci filter, label ID, label EN)
     regions = [
-        ("Jawa Timur", "East Java", ("Bakso Malang, Sate Madura & Pecel Lele", "Malang Meatballs, Madura Satay & Fried Catfish")),
-        ("Jawa Tengah", "Central Java", ("Mie Ayam Wonogiri", "Wonogiri Chicken Noodles")),
-        ("Nusantara", "Indonesia", ("Ayam Geprek, Sate Taichan & Nasi Goreng Maut", "Smashed Chicken, Taichan Satay & Spicy Fried Rice")),
+        ("Jawa Timur", "Jawa Timur", "East Java"),
+        ("Jawa Tengah", "Jawa Tengah", "Central Java"),
+        ("Yogyakarta", "DI Yogyakarta", "Yogyakarta"),
+        ("Jakarta", "DKI Jakarta", "Jakarta"),
     ]
     reg_cards = []
-    for r_id, r_en, sub_pair in regions:
+    for r_key, r_id, r_en in regions:
+        names = [
+            str(tr(code, d.get("name")))
+            for d in dishes
+            if r_key.lower() in str(tr("id", d.get("region"))).lower()
+            or r_key.lower() in str(tr("en", d.get("region"))).lower()
+        ]
+        if not names:
+            continue
         r_label = r_id if code == "id" else r_en
         reg_cards.append(
-            f'<a class="region-card" href="/?lang={code}&reg={esc(r_id)}">'
+            f'<a class="region-card" href="/?lang={code}&reg={quote(r_key)}">'
             f'<div class="region-pin">&#128205;</div>'
             f"<strong>{esc(r_label)}</strong>"
-            f"<span>{esc(tr(code, sub_pair))}</span>"
             f"</a>"
         )
 
-    sec_title = esc(tr(code, UI["pop"]) if not query and not category and not region else UI["menu"])
-    use_carousel = not query and not category and not region and len(matched) > 3
+    sec_title = esc(tr(code, UI["pop"]) if not query and not category and not region and not food else tr(code, UI["menu"]))
+    use_carousel = not query and not category and not region and not food and len(matched) > 3
 
     pop_header_html = (
         f'<div class="section-head-row">'
@@ -246,9 +326,15 @@ def _render_home(lang: str, query: str, category: str, region: str, full_path: s
         <div>
           <h1>{esc(tr(code, UI["title"]))}</h1>
           <p>{esc(tr(code, UI["sub"]))}</p>
-          <form class="search-pill" method="get" action="/">
+          <form class="search-pill food-form" method="get" action="/#hasil">
             <input type="hidden" name="lang" value="{code}">
-            <input type="text" name="q" value="{esc(query)}" placeholder="{esc(tr(code, UI["ph"]))}">
+            {'<input type="hidden" name="cat" value="' + esc(category) + '">' if category else ""}
+            {'<input type="hidden" name="reg" value="' + esc(region) + '">' if region else ""}
+            {'<input type="hidden" name="q" value="' + esc(query) + '">' if query else ""}
+            <div class="food-field">
+              <label class="food-label" for="foodSelectHome">{esc(tr(code, UI["food_label"]))}</label>
+              {_render_food_select(code, food, "foodSelectHome")}
+            </div>
             <button type="submit" class="btn-sage">{esc(tr(code, UI["btn"]))}</button>
           </form>
         </div>
@@ -267,7 +353,7 @@ def _render_home(lang: str, query: str, category: str, region: str, full_path: s
       </div>
     </section>
 
-    <section class="container" style="padding-bottom:42px;">
+    <section class="container" id="hasil" style="padding-bottom:42px;scroll-margin-top:70px;">
       <h2 class="serif-heading">{esc(tr(code, UI["cat"]))}</h2>
       <div class="filter-row" role="navigation" aria-label="Category Filter">
         {"".join(cat_chips)}
@@ -279,10 +365,10 @@ def _render_home(lang: str, query: str, category: str, region: str, full_path: s
     return render_layout(code, "Rasa Nusantara", render_navbar(code, full_path, "home", query, False), body)
 
 
-def _render_menu_page(lang: str, query: str, category: str, full_path: str) -> str:
+def _render_menu_page(lang: str, query: str, category: str, full_path: str, food: str = "") -> str:
     code = norm_lang(lang)
     dishes = get_dishes(include_optional=True)
-    matched = _filter_dishes(dishes, code, query, category)
+    matched = _filter_dishes(dishes, code, query, category, "", food)
     heading = "Hidangan Favorit Anda" if code == "id" else "Your Favorite Dishes"
 
     body = f"""
@@ -294,7 +380,7 @@ def _render_menu_page(lang: str, query: str, category: str, full_path: str) -> s
     return render_layout(
         code,
         f"{heading} - Rasa Nusantara",
-        render_navbar(code, full_path, "menu", query, True),
+        render_navbar(code, full_path, "menu", query, True, food),
         body,
         body_class="theme-sage",
     )
@@ -419,30 +505,6 @@ def _render_taste_matcher(lang: str, params: dict, full_path: str) -> str:
     return render_layout(code, "Taste Matcher - Rasa Nusantara", render_navbar(code, full_path, "taste"), body)
 
 
-def _render_tips(lang: str, full_path: str) -> str:
-    code = norm_lang(lang)
-    title_txt = "Tips for First-Timers" if code == "en" else "Tips untuk Pemula"
-    if code == "en":
-        items = [
-            ("Spice & Sambal", "Indonesian chili paste (sambal) is often served separately or can be requested mild. Start small and build up."),
-            ("Broths & Noodles", "For soto or bakso, lime juice, sweet soy sauce (kecap manis), and chili are usually on the table so you can adjust seasoning to taste."),
-            ("Allergens & Dietary Notes", "Peanuts, coconut milk (santan), and beef ingredients vary by dish and stall. Always ask the vendor directly if you have allergies."),
-        ]
-    else:
-        items = [
-            ("Tingkat Pedas & Sambal", "Sambal sering disajikan terpisah atau bisa diminta tidak terlalu pedas. Coba sedikit dulu sebelum menambah."),
-            ("Kuah & Pelengkap", "Pada soto atau bakso, jeruk nipis, kecap manis, dan sambal biasanya tersedia di meja untuk disesuaikan dengan selera."),
-            ("Alergen & Pantangan", "Kacang, santan, serta bahan daging bervariasi antar menu dan penjual. Selalu tanyakan langsung ke penjual jika punya alergi."),
-        ]
-
-    cards = "".join(
-        f'<article class="dish-card"><div class="dish-body"><div><h3>{esc(h)}</h3><p style="color:var(--muted);font-size:0.9rem;">{esc(p)}</p></div></div></article>'
-        for h, p in items
-    )
-    body = f'<section class="container" style="padding:26px 20px 44px;"><h1 class="serif-heading" style="margin-top:0;">{esc(title_txt)}</h1><div class="grid-3">{cards}</div></section>'
-    return render_layout(code, f"{title_txt} - Rasa Nusantara", render_navbar(code, full_path, "tips"), body)
-
-
 class KulinerHandler(BaseHTTPRequestHandler):
     detail_view = DishDetail()
 
@@ -466,6 +528,7 @@ class KulinerHandler(BaseHTTPRequestHandler):
         q = params.get("q", [""])[0]
         cat = params.get("cat", [""])[0]
         reg = params.get("reg", [""])[0]
+        food = params.get("food", [""])[0]
 
         if path.startswith("/static/"):
             rel_path = os.path.normpath(path.lstrip("/"))
@@ -482,13 +545,13 @@ class KulinerHandler(BaseHTTPRequestHandler):
             return
 
         if path == "/":
-            html_out = _render_home(lang, q, cat, reg, self.path)
+            html_out = _render_home(lang, q, cat, reg, self.path, food)
             self._set_common_headers(200)
             self.wfile.write(html_out.encode("utf-8"))
             return
 
         if path == "/menu":
-            html_out = _render_menu_page(lang, q, cat, self.path)
+            html_out = _render_menu_page(lang, q, cat, self.path, food)
             self._set_common_headers(200)
             self.wfile.write(html_out.encode("utf-8"))
             return
@@ -496,12 +559,6 @@ class KulinerHandler(BaseHTTPRequestHandler):
         if path == "/taste-matcher":
             html_out = _render_taste_matcher(lang, params, self.path)
             self._set_common_headers(200, cache_max_age=0)
-            self.wfile.write(html_out.encode("utf-8"))
-            return
-
-        if path == "/tips":
-            html_out = _render_tips(lang, self.path)
-            self._set_common_headers(200)
             self.wfile.write(html_out.encode("utf-8"))
             return
 
