@@ -26,7 +26,7 @@ def dish_image_src(dish: dict, lang: str = "en") -> str:
 
 
 class DishDetail:
-    """Halaman detail hidangan selaras Foto 2 (Header Sage + 2 Kolom Atas + Alergen & Bedah Makanan)."""
+    """Halaman detail hidangan: header, info, alergen, dan Bedah Makanan."""
 
     def render(self, lang: str, dish: dict, home_href: str = "") -> str:
         code = norm_lang(lang)
@@ -57,7 +57,7 @@ class DishDetail:
             for t in dietary
         ) or f'<span class="allergen-pill">{"Tergantung resep penjual" if code == "id" else "Varies by stall recipe"}</span>'
 
-        parts = tr(code, dish.get("parts") or [])
+        parts = [(tr(code, n), tr(code, r)) for n, r in dish.get("parts") or []]
         numbered_items = []
         pill_buttons = []
         default_note = (
@@ -136,7 +136,7 @@ class DishDetail:
               <div class="allergen-row">
                 <div>
                   <div class="allergen-label">{esc(containing_lbl)}</div>
-                  <div class="allergen-val">{esc(tr(code, dish.get("region")))}</div>
+                  <div class="allergen-val">{ingr_html}</div>
                 </div>
                 <div>
                   <div class="allergen-label">{esc(may_contain_lbl)}</div>
