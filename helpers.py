@@ -4,27 +4,10 @@ import os
 import urllib.error
 import urllib.request
 
-
-def _load_dotenv_if_present() -> None:
-    env_file = os.path.join(os.path.dirname(os.path.abspath(__file__)), ".env")
-    if not os.path.exists(env_file):
-        return
-    try:
-        with open(env_file, encoding="utf-8") as fh:
-            for raw_line in fh:
-                line = raw_line.strip()
-                if not line or line.startswith("#") or "=" not in line:
-                    continue
-                k, v = line.split("=", 1)
-                k = k.strip()
-                v = v.strip().strip('"').strip("'")
-                if k and (k == "GROQ_MODEL" or k not in os.environ or not os.environ[k].strip()):
-                    os.environ[k] = v
-    except OSError:
-        pass
+from env_loader import load_dotenv
 
 
-_load_dotenv_if_present()
+load_dotenv()
 
 
 GLOSSARY_EN = {
@@ -240,7 +223,7 @@ def ask_groq_assistant(message: str, dishes: list[dict], lang: str = "en") -> di
     Jika Groq API mengembalikan error atau tidak dapat dihubungi, tetap
     mengembalikan respons terstruktur dari katalog lokal agar AI selalu berfungsi.
     """
-    _load_dotenv_if_present()
+    load_dotenv()
     code = norm_lang(lang)
     clean_msg = (message or "").strip()
 
