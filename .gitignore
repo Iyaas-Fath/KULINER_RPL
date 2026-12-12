@@ -2,11 +2,3 @@
 __pycache__/
 *.pyc
 .env
-
-__pycache__/
-.env
-
-__pycache__/
-.env
-
-# Ignore virtual environment, cache, and env files
