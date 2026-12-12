@@ -1,11 +1,22 @@
 """Teks antarmuka dan data hidangan (FR1, FR2, FR3, FR4)."""
 
-
+# Teks dua bahasa disusun sebagai pasangan (id, en).
 UI = {
     "home": ("Beranda", "Home"),
     "menu": ("Menu", "Menu"),
     "ph": ("Cari menu, bahan, atau daerah...", "Search dish, ingredient, or region..."),
     "btn": ("Temukan", "Search"),
+    "food_label": ("Kategori makanan", "Food category"),
+    "food_all": ("Semua Kategori", "All Categories"),
+    # (nilai parameter URL, label id, label en)
+    "food_opts": [
+        ("nasi", "Nasi", "Rice"),
+        ("mie", "Mie", "Noodles"),
+        ("kuah", "Kuah", "With broth"),
+        ("tanpa-kuah", "Tanpa kuah", "No broth"),
+        ("ayam", "Daging ayam", "Chicken"),
+        ("sapi", "Daging sapi", "Beef"),
+    ],
     "title": ("Nikmati Kekayaan Rasa Nusantara", "Discover the Rich Flavors of Indonesia"),
     "sub": (
         "Jelajahi kuliner tradisional Indonesia: sejarah, bahan, dan profil rasanya.",
@@ -13,11 +24,6 @@ UI = {
     ),
     "reg": ("Pilihan Berdasarkan Daerah", "Regional Picks"),
     "cat": ("Kategori Kuliner", "Culinary Categories"),
-    # Kategori hanya yang masih punya menu (Soto, Jajanan, dan Katalog Opsional sudah dihapus).
-    "cats": (
-        ["Semua", "Nasi & Mie", "Sup & Kuah", "Sate"],
-        ["All", "Rice & Noodles", "Soups & Broths", "Satay"],
-    ),
     "pop": ("Hidangan Terpopuler", "Most Popular Dishes"),
     "detail": ("Lihat detail", "View details"),
     "ingr": ("Bahan utama", "Main ingredients"),
@@ -39,20 +45,12 @@ UI = {
     ),
 }
 
-# Daftar menu dibuat SAMA dengan gambar di folder static/images/.
-# Nilai "slug" harus persis sama dengan nama file gambar (tanpa ekstensi), contoh:
-#   slug "ayam-geprek"  ->  static/images/ayam-geprek.jpeg
-# Kalau menu baru ditambahkan, taruh gambarnya dengan nama slug yang sama.
-#
-# "scores" (0-5) dipakai untuk label tingkat pedas dan Taste Matcher:
-#   spicy = pedas, sweet = manis, savory = gurih, rich = kental, fresh = segar
-# "dietary_tags" dipakai untuk info alergen dan filter pantangan:
-#   contains_peanut, contains_coconut_milk, contains_beef
+# slug harus sama dengan nama file di static/images/ (ayam-geprek -> ayam-geprek.jpeg).
+# scores 0-5: spicy, sweet, savory, rich, fresh; dietary_tags: contains_peanut, contains_coconut_milk, contains_beef.
 DISHES = [
     {
         "slug": "ayam-geprek",
         "name": ("Ayam Geprek", "Smashed Crispy Chicken"),
-        "rating": "4.8",
         "region": ("Yogyakarta", "Yogyakarta"),
         "category": ("Nasi & Mie", "Rice & Noodles"),
         "story": (
@@ -94,7 +92,6 @@ DISHES = [
     {
         "slug": "nasi-goreng-maut",
         "name": ("Nasgor Mawut", "Mawut Fried Rice & Noodles"),
-        "rating": "4.8",
         "region": ("Jawa Tengah / Jawa Timur (Warung Burjo / Street Food)", "Central Java / East Java (Warung Burjo / Street Food)"),
         "category": ("Nasi & Mie", "Rice & Noodles"),
         "story": (
@@ -136,7 +133,6 @@ DISHES = [
     {
         "slug": "sate-taichan",
         "name": ("Sate Taichan dan Lontong", "Taichan Satay with Rice Cake"),
-        "rating": "4.7",
         "region": ("Jakarta (Kurban / Modern Street Food)", "Jakarta (Senayan / Modern Street Food)"),
         "category": ("Sate", "Satay"),
         "story": (
@@ -178,7 +174,6 @@ DISHES = [
     {
         "slug": "sate-madura-nasi",
         "name": ("Sate Madura dan Nasi", "Madura Satay with Rice"),
-        "rating": "4.8",
         "region": ("Madura (Jawa Timur)", "Madura (East Java)"),
         "category": ("Sate", "Satay"),
         "story": (
@@ -220,7 +215,6 @@ DISHES = [
     {
         "slug": "pecel-lele-sambal-hijau",
         "name": ("Pecel Lele dan Nasi", "Fried Catfish with Rice & Sambal"),
-        "rating": "4.7",
         "region": ("Lamongan / Jawa Timur", "Lamongan / East Java"),
         "category": ("Nasi & Mie", "Rice & Noodles"),
         "story": (
@@ -262,7 +256,6 @@ DISHES = [
     {
         "slug": "bakso-malang",
         "name": ("Baso Malang", "Malang Meatball Soup"),
-        "rating": "4.8",
         "region": ("Malang (Jawa Timur)", "Malang (East Java)"),
         "category": ("Sup & Kuah", "Soups & Broths"),
         "story": (
@@ -304,7 +297,6 @@ DISHES = [
     {
         "slug": "mie-ayam-wonogiri",
         "name": ("Mie Ayam Wonogiri", "Wonogiri Chicken Noodles"),
-        "rating": "4.8",
         "region": ("Wonogiri (Jawa Tengah)", "Wonogiri (Central Java)"),
         "category": ("Nasi & Mie", "Rice & Noodles"),
         "story": (
