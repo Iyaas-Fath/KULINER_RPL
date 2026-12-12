@@ -1,6 +1,6 @@
 """Teks antarmuka dan data hidangan (FR1, FR2, FR3, FR4)."""
 
-# Teks dua bahasa disusun sebagai pasangan (id, en).
+
 UI = {
     "home": ("Beranda", "Home"),
     "menu": ("Menu", "Menu"),
