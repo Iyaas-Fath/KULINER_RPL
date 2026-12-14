@@ -5,9 +5,9 @@ from helpers import esc, norm_lang, tr
 
 def _url_with_lang(current_path: str, target_lang: str) -> str:
     parsed = urlparse(current_path or "/")
-    params = {k: v[-1] for k, v in parse_qs(parsed.query).items() if v}
-    params["lang"] = norm_lang(target_lang)
-    query = urlencode(params)
+    params = parse_qs(parsed.query)
+    params["lang"] = [norm_lang(target_lang)]
+    query = urlencode(params, doseq=True)
     return f"{parsed.path or '/'}?{query}"
 
 

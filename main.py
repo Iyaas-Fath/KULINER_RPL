@@ -89,7 +89,7 @@ def _build_single_card_html(d: dict, lang: str, extra_class: str = "") -> str:
         else ""
     )
     story = esc(enrich_glossary(tr(code, d.get("story")), code))
-    spicy_val = int(((d.get("scores") or {}).get("spicy")) or 2)
+    spicy_val = int((d.get("scores") or {}).get("spicy", 2))
     spice_badge = esc(spice_meter_label(spicy_val, code))
     img_url = esc(dish_image_src(d, code))
     cls_attr = f"dish-card {extra_class}".strip()
@@ -610,6 +610,11 @@ class KulinerHandler(BaseHTTPRequestHandler):
         except (UnicodeDecodeError, json.JSONDecodeError):
             self._set_common_headers(400, "application/json; charset=utf-8", cache_max_age=0)
             self.wfile.write(b'{"ok":false,"reply":"Invalid JSON."}')
+            return
+
+        if not isinstance(payload, dict):
+            self._set_common_headers(400, "application/json; charset=utf-8", cache_max_age=0)
+            self.wfile.write(b'{"ok":false,"reply":"Invalid request body."}')
             return
 
         message = str(payload.get("message") or "")

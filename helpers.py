@@ -58,7 +58,8 @@ def enrich_glossary(text: str, lang: str) -> str:
         return text or ""
     out = str(text)
     for term, annotated in GLOSSARY_EN.items():
-        if annotated.lower() in out.lower():
+        meaning = annotated.split("(", 1)[1].rstrip(")")
+        if meaning.lower() in out.lower():
             continue
         lower_out = out.lower()
         pos = lower_out.find(term.lower())
@@ -158,8 +159,8 @@ def _format_local_catalog_answer(clean_msg: str, dishes: list[dict], lang: str, 
     code = norm_lang(lang)
     q_low = clean_msg.lower()
 
-    wants_spicy = any(w in q_low for w in ("pedas", "spicy", "hot", "sambal", "cabe", "cabai"))
     wants_mild = any(w in q_low for w in ("tidak pedas", "ga pedas", "gak pedas", "mild", "not spicy", "pemula", "first-timer", "anak"))
+    wants_spicy = not wants_mild and any(w in q_low for w in ("pedas", "spicy", "hot", "sambal", "cabe", "cabai"))
     wants_allergen = any(w in q_low for w in ("alergen", "allergen", "kacang", "peanut", "santan", "coconut", "sapi", "beef", "pantangan"))
     wants_sweet = any(w in q_low for w in ("manis", "sweet", "kecap"))
     wants_broth = any(w in q_low for w in ("kuah", "soto", "sup", "soup", "broth", "berkuah"))
@@ -307,26 +308,20 @@ def ask_groq_assistant(message: str, dishes: list[dict], lang: str = "en") -> di
                 raise ValueError("Empty response from Groq API")
             return {"ok": True, "reply": content}
     except urllib.error.HTTPError as exc:
+        err_detail = ""
+        try:
+            raw_err = exc.read().decode("utf-8", errors="ignore")
+            parsed_err = json.loads(raw_err)
+            err_detail = ((parsed_err.get("error") or {}).get("message") or "").strip()
+        except Exception:
             err_detail = ""
-            try:
-                raw_err = exc.read().decode("utf-8", errors="ignore")
-                parsed_err = json.loads(raw_err)
-                err_detail = ((parsed_err.get("error") or {}).get("message") or "").strip()
-            except Exception:
-                err_detail = ""
-            print(f"[GROQ HTTP {exc.code}] {err_detail}")
-            detail_part = f": {err_detail}" if err_detail else ""
-            err_msg = (
-                f"Permintaan ke Groq API gagal (HTTP {exc.code}{detail_part})."
-                if code == "id"
-                else f"Groq API request failed (HTTP {exc.code}{detail_part})."
-            )
-            return {"ok": False, "reply": err_msg}
+        print(f"[GROQ HTTP {exc.code}] {err_detail}")
     except (urllib.error.URLError, TimeoutError, ValueError, KeyError, json.JSONDecodeError, OSError) as exc:
-            print(f"[GROQ ERROR] {exc}")
-            err_msg = (
-                f"Gagal terhubung ke Groq API ({exc})."
-                if code == "id"
-                else f"Failed to connect to Groq API ({exc})."
-            )
-            return {"ok": False, "reply": err_msg}
+        print(f"[GROQ ERROR] {exc}")
+
+    note = (
+        "AI sedang tidak tersedia, jawaban diambil dari katalog."
+        if code == "id"
+        else "AI is unavailable, so this answer comes from the catalog."
+    )
+    return {"ok": True, "reply": _format_local_catalog_answer(clean_msg, dishes, code, note)}

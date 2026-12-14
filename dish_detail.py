@@ -43,7 +43,8 @@ class DishDetail:
         spice_text = esc(spice_meter_label(spicy_val, code))
         img_url = esc(dish_image_src(dish, code))
 
-        ingredients = dish.get("ingredients") or []
+        ingr = dish.get("ingr")
+        ingredients = tr(code, ingr) if ingr else dish.get("ingredients") or []
         ingr_html = esc(", ".join(str(x) for x in ingredients)) if ingredients else "-"
 
         dietary = dish.get("dietary_tags") or []

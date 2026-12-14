@@ -24,4 +24,4 @@ Di repo ini refactor dilakukan dalam tiga langkah terpisah, dan hasilnya diuji, 
 Logika Taste Matcher, chatbot Groq, pembacaan MySQL, dan teks di halaman. Satu-satunya perubahan perilaku adalah label rating di kartu menu (lihat bawah), dan itu dikerjakan setelah refactor selesai diuji.
 
 ## Perubahan fitur terpisah: rating dari kuesioner
-Angka bintang tulisan tangan (4.7 / 4.8) diganti dengan jumlah suara "makanan terenak" dari `survey_votes.csv`, misalnya "Dipilih 3 dari 7 responden". Kuesionernya memilih satu favorit, bukan memberi nilai, jadi hitungan suara lebih jujur daripada mengubahnya menjadi skor bintang.
+Angka bintang tulisan tangan (4.7 / 4.8) diganti dengan jumlah suara "makanan terenak" dari `survey_votes.csv`, misalnya "Dipilih 4 dari 12 responden". Kuesionernya memilih satu favorit, bukan memberi nilai, jadi hitungan suara lebih jujur daripada mengubahnya menjadi skor bintang.

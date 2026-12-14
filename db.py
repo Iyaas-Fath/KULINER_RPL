@@ -1,7 +1,5 @@
 import os
 
-import mysql.connector
-
 from env_loader import load_dotenv
 
 
@@ -9,12 +7,20 @@ load_dotenv()
 
 
 def get_connection():
+    # Diimpor di sini agar aplikasi tetap jalan (pakai data.py) tanpa paket MySQL.
+    import mysql.connector
+
     return mysql.connector.connect(
         host=os.getenv("DB_HOST", "localhost"),
         user=os.getenv("DB_USER", "root"),
         password=os.getenv("DB_PASSWORD", ""),
         database=os.getenv("DB_NAME", "kuliner_nusantara"),
     )
+
+
+def _score(row: dict, column: str, default: int) -> int:
+    value = row.get(column)
+    return default if value is None else int(value)
 
 
 def load_dishes_from_db(include_optional: bool = True) -> list[dict]:
@@ -62,11 +68,11 @@ def load_dishes_from_db(include_optional: bool = True) -> list[dict]:
                 "popular": bool(r["is_popular"]),
                 "optional": bool(r["is_optional"]),
                 "scores": {
-                    "spicy": int(r.get("spicy_score") or 2),
-                    "sweet": int(r.get("sweet_score") or 1),
-                    "savory": int(r.get("savory_score") or 4),
-                    "rich": int(r.get("rich_score") or 3),
-                    "fresh": int(r.get("fresh_score") or 2),
+                    "spicy": _score(r, "spicy_score", 2),
+                    "sweet": _score(r, "sweet_score", 1),
+                    "savory": _score(r, "savory_score", 4),
+                    "rich": _score(r, "rich_score", 3),
+                    "fresh": _score(r, "fresh_score", 2),
                 },
                 "dietary_tags": dietary_list,
                 "parts": [
