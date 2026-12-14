@@ -9,7 +9,7 @@ def _url_with_lang(current_path: str, target_lang: str) -> str:
     params["lang"] = [norm_lang(target_lang)]
     query = urlencode(params, doseq=True)
     return f"{parsed.path or '/'}?{query}"
-
+ 
 
 def render_food_select(code: str, selected: str, select_id: str = "") -> str:
     sel = (selected or "").strip().lower()

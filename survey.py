@@ -25,7 +25,7 @@ def _read_answers(path: str, mtime_ns: int) -> tuple[str, ...]:
     column = next((i for i, name in enumerate(header) if ANSWER_COLUMN_HINT in name.lower()), 0)
     return tuple(normalize(row[column]) for row in body if len(row) > column and row[column].strip())
 
-
+ 
 def count_votes(dishes: list[dict], path: Path = SURVEY_FILE) -> tuple[dict[str, int], int]:
     """Mengembalikan (suara per slug, jumlah responden); jawaban dicocokkan ke nama menu Bahasa Indonesia."""
     if not path.exists():

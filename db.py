@@ -4,7 +4,7 @@ from env_loader import load_dotenv
 
 
 load_dotenv()
-
+ 
 
 def get_connection():
     # Diimpor di sini agar aplikasi tetap jalan (pakai data.py) tanpa paket MySQL.

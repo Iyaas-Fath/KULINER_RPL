@@ -9,7 +9,7 @@ def load_dotenv() -> None:
     if not ENV_FILE.exists():
         return
     try:
-        with ENV_FILE.open(encoding="utf-8") as env_file:
+        with ENV_FILE.open(encoding="utf-8") as env_file: 
             for raw_line in env_file:
                 line = raw_line.strip()
                 if not line or line.startswith("#") or "=" not in line:

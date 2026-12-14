@@ -92,7 +92,7 @@ class DishDetail:
         bedah_sub = (
             "Pilih nomor bahan untuk mengenali perannya dalam hidangan."
             if code == "id"
-            else "Select a numbered ingredient to see how it shapes the dish."
+            else "Select a numbered ingredient to see how it shapes the dish." 
         )
         containing_lbl = "Mengandung" if code == "id" else "Contains"
         may_contain_lbl = "Mungkin mengandung" if code == "id" else "May contain"

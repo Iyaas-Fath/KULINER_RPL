@@ -80,7 +80,7 @@ DISHES = [
                 ),
             ),
             (
-                ("Sambal Bawang Geprek", "Smashed Garlic Sambal"),
+                ("Sambal Bawang Geprek", "Smashed Garlic Sambal"), 
                 (
                     "Cabai rawit dan bawang putih mentah yang diulek dengan siraman minyak panas memberi rasa pedas menyengat dan aroma bawang putih yang kuat.",
                     "Raw bird's-eye chili and garlic crushed with a splash of hot oil deliver sharp heat and bold garlic aroma.",

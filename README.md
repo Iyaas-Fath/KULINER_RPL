@@ -5,7 +5,7 @@ Platform edukasi kuliner Indonesia untuk wisatawan. Pengunjung bisa menjelajahi 
 Dibangun dengan Python standar (`http.server`) tanpa framework web, dan MySQL sebagai sumber data menu (opsional).
 
 ## Fitur
-
+ 
 - **Beranda**: dropdown *Kategori makanan* (nasi, mie, kuah, tanpa kuah, daging ayam, daging sapi), pilihan berdasarkan daerah, chip kategori kuliner, dan daftar hidangan terpopuler.
 - **Menu**: daftar seluruh hidangan dengan filter dropdown yang sama di navbar.
 - **Detail hidangan**: cerita, bahan utama, profil rasa, tingkat pedas, paduan rasa, dan "Bedah makanan" (klik komponen untuk melihat fungsinya).

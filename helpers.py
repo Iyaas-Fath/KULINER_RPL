@@ -218,6 +218,33 @@ def _format_local_catalog_answer(clean_msg: str, dishes: list[dict], lang: str, 
 
     return f"{intro}{note_line}\n" + "\n".join(lines) + outro
 
+def _is_culinary_topic(clean_msg: str, dishes: list[dict]) -> bool:
+    text = clean_msg.lower().strip()
+
+    greetings = {"halo", "hai", "hello", "hi", "pagi", "siang", "sore", "malam", "p", "tes", "test"}
+    if text in greetings or any(text.startswith(g + " ") for g in greetings if len(g) > 1):
+        return True
+
+    culinary_keywords = {
+        "makan", "makanan", "minum", "minuman", "kuliner", "masak", "masakan",
+        "resep", "bahan", "bumbu", "rempah", "pedas", "manis", "gurih", "asin", "asam",
+        "santan", "kacang", "alergen", "alergi", "halal", "menu", "hidangan", "lauk",
+        "soto", "sate", "bakso", "rendang", "nasi", "mie", "mi", "sambal", "goreng",
+        "kuah", "bakar", "rebus", "kukus", "nusantara", "daerah", "khas", "rekomendasi",
+        "rasa", "porsi", "kalori", "harga", "warung", "restoran", "tips", "pemula",
+        "food", "dish", "recipe", "ingredient", "spice", "spicy", "sweet", "savory",
+        "allergen", "allergy", "peanut", "coconut", "milk", "taste", "recommend", "cuisine"
+    }
+    if any(kw in text for kw in culinary_keywords):
+        return True
+
+    for d in dishes:
+        for field in ("name", "region", "category"):
+            val = tr("id", d.get(field)).lower() + " " + tr("en", d.get(field)).lower()
+            if any(w in text for w in val.split() if len(w) >= 4):
+                return True
+
+    return False
 
 def _call_gemini_api(api_key: str, model: str, system_prompt: str, user_message: str) -> str:
     encoded_model = urllib.parse.quote(model, safe="-_.")
@@ -293,6 +320,13 @@ def ask_groq_assistant(message: str, dishes: list[dict], lang: str = "en") -> di
     load_dotenv()
     code = norm_lang(lang)
     clean_msg = (message or "").strip()
+    if not _is_culinary_topic(clean_msg, dishes):
+        out_of_scope_note = (
+            "Maaf, saya hanya dapat membantu pertanyaan seputar kuliner Indonesia, menu, bahan, alergen, dan profil rasa di Rasa Nusantara."
+            if code == "id"
+            else "Sorry, I can only help with Indonesian cuisine, dishes, ingredients, allergens, and flavor profiles on Rasa Nusantara."
+        )
+        return {"ok": True, "reply": out_of_scope_note}
 
     if not clean_msg:
         msg_err = "Silakan tulis pertanyaan terlebih dahulu." if code == "id" else "Please enter a question first."
@@ -338,12 +372,12 @@ def ask_groq_assistant(message: str, dishes: list[dict], lang: str = "en") -> di
     )
 
     system_prompt = (
-        "You are the Rasa Nusantara AI Culinary Assistant. Answer user questions clearly and helpfully—whether "
-        "about Indonesian dishes, regional flavors, spice levels, ingredients, allergens, or general culinary/travel tips. "
-        "Use the menu catalog below when recommending or discussing specific dishes, keep answers concise and well-structured, "
-        "and remind users to confirm allergens/ingredients directly with vendors when relevant. "
-        f"{target_lang_instruction}\n\nAvailable Dishes:\n" + "\n".join(menu_lines)
-    )
+    f"Kamu adalah Asisten AI resmi untuk website kuliner Indonesia 'Rasa Nusantara'. "
+    f"ATURAN KETAT: Kamu HANYA boleh menjawab pertanyaan tentang makanan, minuman, resep, bahan, alergen, tingkat kepedasan, dan kuliner Indonesia. "
+    f"Jika pengguna bertanya di luar topik kuliner Indonesia (misalnya olahraga, berenang, coding, politik, matematika, atau topik umum lainnya), "
+    f"DILARANG menjelaskan atau memberi saran tentang topik tersebut. Langsung balas HANYA dengan satu kalimat ini tanpa tambahan apa pun:\n"
+    f"{'\"Maaf, saya hanya dapat membantu pertanyaan seputar kuliner Indonesia di Rasa Nusantara.\"' if code == 'id' else '\"Sorry, I can only assist with Indonesian culinary topics on Rasa Nusantara.\"'}"
+)
 
     provider = "GEMINI" if gemini_key else "GROQ"
     try:
