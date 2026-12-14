@@ -34,7 +34,9 @@ Lalu buka http://localhost:8000.
 Semua pengaturan bersifat opsional. Buat file `.env` di folder yang sama dengan `main.py` (file ini tidak ikut git):
 
 ```env
-GROQ_API_KEY=isi_kunci_anda
+GEMINI_API_KEY=isi_kunci_gemini_anda
+GEMINI_MODEL=gemini-3.5-flash-lite
+GROQ_API_KEY=isi_kunci_groq_anda
 GROQ_MODEL=nama_model_groq
 DB_HOST=localhost
 DB_USER=root
@@ -45,7 +47,9 @@ PORT=8000
 
 | Variabel | Fungsi | Bawaan |
 |---|---|---|
-| `GROQ_API_KEY` | Kunci API untuk fitur Tanya AI. Tanpa ini, chat menampilkan pesan bahwa kunci belum diatur. | kosong |
+| `GEMINI_API_KEY` | Kunci API Gemini untuk fitur Tanya AI (diprioritaskan jika diatur). | kosong |
+| `GEMINI_MODEL` | Model Gemini yang dipakai chat | `gemini-3.5-flash-lite` |
+| `GROQ_API_KEY` | Kunci API Groq alternatif untuk fitur Tanya AI. Tanpa API key, chat menampilkan pesan bahwa kunci belum diatur. | kosong |
 | `GROQ_MODEL` | Model Groq yang dipakai chat | ada di `helpers.py` |
 | `DB_HOST`, `DB_USER`, `DB_PASSWORD`, `DB_NAME` | Koneksi MySQL | `localhost`, `root`, kosong, `kuliner_nusantara` |
 | `PORT` | Port server | `8000` |

@@ -5,7 +5,7 @@ ENV_FILE = Path(__file__).resolve().parent / ".env"
 
 
 def load_dotenv() -> None:
-    """Isi os.environ dari .env; nilai di .env menang untuk GROQ_MODEL dan variabel yang kosong."""
+    """Isi os.environ dari .env; nilai di .env menang untuk model AI dan variabel yang kosong."""
     if not ENV_FILE.exists():
         return
     try:
@@ -17,7 +17,7 @@ def load_dotenv() -> None:
                 key, value = line.split("=", 1)
                 key = key.strip()
                 value = value.strip().strip('"').strip("'")
-                if key and (key == "GROQ_MODEL" or not os.environ.get(key, "").strip()):
+                if key and (key in ("GROQ_MODEL", "GEMINI_MODEL") or not os.environ.get(key, "").strip()):
                     os.environ[key] = value
     except OSError:
         pass

@@ -2,6 +2,7 @@ import html
 import json
 import os
 import urllib.error
+import urllib.parse
 import urllib.request
 
 from env_loader import load_dotenv
@@ -218,11 +219,76 @@ def _format_local_catalog_answer(clean_msg: str, dishes: list[dict], lang: str, 
     return f"{intro}{note_line}\n" + "\n".join(lines) + outro
 
 
+def _call_gemini_api(api_key: str, model: str, system_prompt: str, user_message: str) -> str:
+    encoded_model = urllib.parse.quote(model, safe="-_.")
+    encoded_key = urllib.parse.quote(api_key, safe="")
+    url = f"https://generativelanguage.googleapis.com/v1beta/models/{encoded_model}:generateContent?key={encoded_key}"
+    payload = {
+        "systemInstruction": {"parts": [{"text": system_prompt}]},
+        "contents": [{"role": "user", "parts": [{"text": user_message}]}],
+        "generationConfig": {
+            "temperature": 0.4,
+            "maxOutputTokens": 450,
+        },
+    }
+    req = urllib.request.Request(
+        url,
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Content-Type": "application/json",
+            "User-Agent": "KulinerNusantaraWeb/1.0",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        body = json.loads(resp.read().decode("utf-8"))
+    parts = (((body.get("candidates") or [{}])[0].get("content") or {}).get("parts")) or []
+    content = "".join(
+        str(p.get("text") or "")
+        for p in parts
+        if isinstance(p, dict) and not p.get("thought") and p.get("text")
+    ).strip()
+    if not content:
+        raise ValueError("Empty response from Gemini API")
+    return content
+
+
+def _call_groq_api(api_key: str, model: str, system_prompt: str, user_message: str) -> str:
+    payload = {
+        "model": model,
+        "temperature": 0.4,
+        "max_tokens": 450,
+        "messages": [
+            {"role": "system", "content": system_prompt},
+            {"role": "user", "content": user_message},
+        ],
+    }
+    req = urllib.request.Request(
+        "https://api.groq.com/openai/v1/chat/completions",
+        data=json.dumps(payload).encode("utf-8"),
+        headers={
+            "Authorization": f"Bearer {api_key}",
+            "Content-Type": "application/json",
+            "User-Agent": "KulinerNusantaraWeb/1.0",
+        },
+        method="POST",
+    )
+    with urllib.request.urlopen(req, timeout=15) as resp:
+        body = json.loads(resp.read().decode("utf-8"))
+    msg_obj = (body.get("choices") or [{}])[0].get("message") or {}
+    content = (msg_obj.get("content") or "").strip()
+    if not content:
+        content = (msg_obj.get("reasoning") or "").strip()
+    if not content:
+        raise ValueError("Empty response from Groq API")
+    return content
+
+
 def ask_groq_assistant(message: str, dishes: list[dict], lang: str = "en") -> dict:
     """
-    Kirim pertanyaan pengguna ke Groq API (FR5) dengan konteks katalog menu.
-    Jika Groq API mengembalikan error atau tidak dapat dihubungi, tetap
-    mengembalikan respons terstruktur dari katalog lokal agar AI selalu berfungsi.
+    Kirim pertanyaan pengguna ke Gemini API atau Groq API (FR5) dengan konteks katalog menu.
+    Jika API mengembalikan error atau tidak dapat dihubungi, tetap mengembalikan
+    respons terstruktur dari katalog lokal agar AI selalu berfungsi.
     """
     load_dotenv()
     code = norm_lang(lang)
@@ -240,14 +306,17 @@ def ask_groq_assistant(message: str, dishes: list[dict], lang: str = "en") -> di
         )
         return {"ok": False, "reply": msg_err}
 
-    api_key = (os.getenv("GROQ_API_KEY") or "").strip()
-    model = (os.getenv("GROQ_MODEL") or "qwen/qwen3.8-27b").strip()
+    gemini_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+    groq_key = (os.getenv("GROQ_API_KEY") or "").strip()
 
-    if not api_key:
+    if not gemini_key and groq_key.startswith(("AQ.", "AIza")):
+        gemini_key = groq_key
+
+    if not gemini_key and not groq_key:
         err_msg = (
-            "GROQ_API_KEY belum diatur."
+            "API key AI (GEMINI_API_KEY / GROQ_API_KEY) belum diatur."
             if code == "id"
-            else "GROQ_API_KEY is not set."
+            else "AI API key (GEMINI_API_KEY / GROQ_API_KEY) is not set."
         )
         return {"ok": False, "reply": err_msg}
 
@@ -276,37 +345,15 @@ def ask_groq_assistant(message: str, dishes: list[dict], lang: str = "en") -> di
         f"{target_lang_instruction}\n\nAvailable Dishes:\n" + "\n".join(menu_lines)
     )
 
-    payload = {
-        "model": model,
-        "temperature": 0.4,
-        "max_tokens": 450,
-        "messages": [
-            {"role": "system", "content": system_prompt},
-            {"role": "user", "content": clean_msg},
-        ],
-    }
-
-    req = urllib.request.Request(
-        "https://api.groq.com/openai/v1/chat/completions",
-        data=json.dumps(payload).encode("utf-8"),
-        headers={
-            "Authorization": f"Bearer {api_key}",
-            "Content-Type": "application/json",
-            "User-Agent": "KulinerNusantaraWeb/1.0",
-        },
-        method="POST",
-    )
-
+    provider = "GEMINI" if gemini_key else "GROQ"
     try:
-        with urllib.request.urlopen(req, timeout=15) as resp:
-            body = json.loads(resp.read().decode("utf-8"))
-            msg_obj = (body.get("choices") or [{}])[0].get("message") or {}
-            content = (msg_obj.get("content") or "").strip()
-            if not content:
-                content = (msg_obj.get("reasoning") or "").strip()
-            if not content:
-                raise ValueError("Empty response from Groq API")
-            return {"ok": True, "reply": content}
+        if gemini_key:
+            model = (os.getenv("GEMINI_MODEL") or "gemini-3.5-flash-lite").strip()
+            content = _call_gemini_api(gemini_key, model, system_prompt, clean_msg)
+        else:
+            model = (os.getenv("GROQ_MODEL") or "qwen/qwen3.8-27b").strip()
+            content = _call_groq_api(groq_key, model, system_prompt, clean_msg)
+        return {"ok": True, "reply": content}
     except urllib.error.HTTPError as exc:
         err_detail = ""
         try:
@@ -315,9 +362,9 @@ def ask_groq_assistant(message: str, dishes: list[dict], lang: str = "en") -> di
             err_detail = ((parsed_err.get("error") or {}).get("message") or "").strip()
         except Exception:
             err_detail = ""
-        print(f"[GROQ HTTP {exc.code}] {err_detail}")
+        print(f"[{provider} HTTP {exc.code}] {err_detail}")
     except (urllib.error.URLError, TimeoutError, ValueError, KeyError, json.JSONDecodeError, OSError) as exc:
-        print(f"[GROQ ERROR] {exc}")
+        print(f"[{provider} ERROR] {exc}")
 
     note = (
         "AI sedang tidak tersedia, jawaban diambil dari katalog."
