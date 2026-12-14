@@ -1,6 +1,5 @@
 """Teks antarmuka dan data hidangan (FR1, FR2, FR3, FR4)."""
 
-# Teks dua bahasa disusun sebagai pasangan (id, en).
 UI = {
     "home": ("Beranda", "Home"),
     "menu": ("Menu", "Menu"),
@@ -8,7 +7,7 @@ UI = {
     "btn": ("Temukan", "Search"),
     "food_label": ("Kategori makanan", "Food category"),
     "food_all": ("Semua Kategori", "All Categories"),
-    # (nilai parameter URL, label id, label en)
+
     "food_opts": [
         ("nasi", "Nasi", "Rice"),
         ("mie", "Mie", "Noodles"),
